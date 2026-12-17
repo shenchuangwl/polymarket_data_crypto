@@ -257,6 +257,9 @@ def cmd_progress(ctx: Ctx) -> int:
                 msg += f"\n  (no update for {age:.0f}s: a long request or a slow step)"
         elif st.get("running"):
             msg = f"STOPPED  `pmresearch {st.get('command', '')}` (pid {st['pid']} gone; last: {st.get('line', '')})"
+        elif st.get("exit_code"):
+            msg = (f"FAILED (exit {st['exit_code']})  `pmresearch {st.get('command', '')}` after "
+                   f"{st.get('elapsed_seconds', 0):.0f}s; see logs/pmresearch.jsonl")
         else:
             msg = f"FINISHED  `pmresearch {st.get('command', '')}` after {st.get('elapsed_seconds', 0):.0f}s"
         if a.watch and alive:
@@ -276,13 +279,26 @@ def cmd_fetch_wallet(ctx: Ctx) -> int:
         return EXIT_USAGE
     d = DataApiCollector(ctx.cfg, ctx.client, ctx.storage)
     since = None if a.since in (None, "", "all") else a.since   # the spec is anchored in fetch_log on first run
-    stats_rows = []
+    import httpx
+
+    from pmresearch.http import HttpError, PaginationError
+    stats_rows, failed = [], []
     lvl = PROGRESS.current()
     lvl.total = len(wallets)
     for i, w in enumerate(wallets, 1):
         PROGRESS.step(lvl, i - 1, f"wallet {w[:10]}")
-        out = d.fetch_wallet(w, since=since, max_pages=a.max_pages or ctx.cfg.get("phases.wallet_fetch_max_pages"),
-                             derive_roles=a.roles, mode=_mode(a), with_user_pnl=a.user_pnl)
+        try:
+            out = d.fetch_wallet(w, since=since, max_pages=a.max_pages or ctx.cfg.get("phases.wallet_fetch_max_pages"),
+                                 derive_roles=a.roles, mode=_mode(a), with_user_pnl=a.user_pnl)
+        except (httpx.HTTPError, HttpError, PaginationError, OSError) as exc:
+            # one wallet's failure (e.g. HTTP 503 deep in a huge history) must not stop the batch; its progress is
+            # checkpointed, so re-running the same command continues it
+            msg = f"{type(exc).__name__}: {redact(str(exc))[:160]}"
+            failed.append((w, msg))
+            log_event(log, "wallet fetch failed", wallet=w, err=msg)
+            print(f"[{i}/{len(wallets)}] {w}: FAILED ({msg}); re-run the same command to continue it")
+            PROGRESS.step(lvl, i)
+            continue
         if out.get("user_stats"):
             stats_rows.append({"wallet": w, "stats_json": json.dumps(out["user_stats"], default=str),
                                "fetched_at_utc": pd.Timestamp.now(tz="UTC").tz_localize(None)})
@@ -295,6 +311,11 @@ def cmd_fetch_wallet(ctx: Ctx) -> int:
         PROGRESS.step(lvl, i)
     if stats_rows:
         ctx.storage.write_parquet("user_stats", pd.DataFrame(stats_rows), "data")
+    if failed:
+        print(f"{len(failed)} of {len(wallets)} wallets failed (re-run to continue them): "
+              + ", ".join(w for w, _ in failed))
+        if len(failed) == len(wallets):
+            return EXIT_UNREACHABLE
     return EXIT_OK
 
 
@@ -1028,6 +1049,8 @@ def main(argv: list[str] | None = None, _ctx_storage: Ctx | None = None) -> int:
             ctx.close()
         elif ctx._client is not None:
             ctx._client.close()
+    if _ctx_storage is None:
+        PROGRESS.finish(rc)
     log_event(log, "command end", command=args.command, rc=rc,
               seconds=round((datetime.now(timezone.utc) - started).total_seconds(), 2))
     return rc

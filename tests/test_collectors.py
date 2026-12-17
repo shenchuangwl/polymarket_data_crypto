@@ -137,3 +137,31 @@ def test_identical_fills_in_one_response_are_all_kept(cfg):
     assert normalize_activity(fill, "data_v2")["activity_uid"] in set(df["activity_uid"])     # first keeps its key
     assert st.df("SELECT SUM(size) s FROM activity").iloc[0, 0] == 877 * 3 + 10
     st.close()
+
+
+def test_fetch_wallet_continues_after_one_wallet_fails(cfg, tmp_path, capsys):
+    """A server error deep in one wallet's history must not stop the rest of the batch."""
+    import httpx
+    import yaml
+    from pmresearch import cli
+    from pmresearch.collectors.data_api import DataApiCollector
+    calls = []
+
+    def fake_fetch(self, w, **kw):
+        calls.append(w)
+        if w == "0xbad":
+            raise httpx.HTTPStatusError("HTTP 503", request=httpx.Request("GET", "http://x"), response=httpx.Response(503))
+        return {"trades": [], "activity": [], "positions": [], "closed_positions": [], "user_stats": {}}
+
+    p = tmp_path / "config.yaml"
+    p.write_text(yaml.safe_dump(json.loads(json.dumps(cfg.data, default=str))), encoding="utf-8")
+    orig = DataApiCollector.fetch_wallet
+    DataApiCollector.fetch_wallet = fake_fetch
+    try:
+        rc = cli.main(["--config", str(p), "--log-level", "WARNING", "fetch-wallet", "0xbad", "0xgood"])
+        out = capsys.readouterr().out
+        assert rc == 0 and calls == ["0xbad", "0xgood"]
+        assert "0xbad: FAILED" in out and "1 of 2 wallets failed" in out
+        assert cli.main(["--config", str(p), "--log-level", "WARNING", "fetch-wallet", "0xbad"]) == 3   # all failed
+    finally:
+        DataApiCollector.fetch_wallet = orig

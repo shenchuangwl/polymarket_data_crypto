@@ -40,6 +40,9 @@
 - **「可核实」加上对账差距**：`screening.max_pnl_gap_pct`（默认 5%）与 `max_pnl_gap_usd`（默认 1,000）。总盈亏（按 API 口径：
   本地合计 + 未平仓手续费）与 `economic_pnl` 相差超过两者中较大者即不通过。5% 的依据：全量历史下已解释的差距都在约 4% 以内
   （API 两个接口对未平仓持仓估值相差可达约 1 万；未平仓手续费 API 平仓才计），而指向缺失或错记历史的差距是 7.6%、20.5%、883%。
+- `fetch-wallet` 某个钱包抓取失败（例如很大的钱包翻到深处时 API 返回 HTTP 503）时，不再中断整批：记下失败、保留断点，
+  继续下一个钱包，最后列出失败的钱包（重跑同一命令即可续抓）；全部失败时退出码仍为 3。`pmresearch progress` 会显示
+  `FAILED (exit N)`，不再把失败的运行显示为 FINISHED。
 ### 变更
 - 钱包抓取放宽：`phases.wallet_fetch_max_pages` 由 20 改为 1000（抽样中最重的钱包全部历史约 500 页 activity）；
   `incremental.trades_slice_seconds` 由 7 天改为 30 天（空分片也要花 1 页，180 天由 26 片减为 6 片）。

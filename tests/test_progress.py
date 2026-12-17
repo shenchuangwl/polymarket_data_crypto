@@ -104,6 +104,9 @@ def test_progress_command_reads_the_file(cfg, tmp_path, capsys):
     (logs / "progress.json").write_text(json.dumps({**state, "running": False}), encoding="utf-8")
     main(["--config", str(p), "progress"])
     assert capsys.readouterr().out.startswith("FINISHED")
+    (logs / "progress.json").write_text(json.dumps({**state, "running": False, "exit_code": 3}), encoding="utf-8")
+    main(["--config", str(p), "progress"])
+    assert capsys.readouterr().out.startswith("FAILED (exit 3)")
     # the progress command itself never overwrites the file it reads
     assert json.loads((logs / "progress.json").read_text())["running"] is False
 
@@ -115,7 +118,7 @@ def test_commands_write_progress_and_can_opt_out(cfg, tmp_path):
     path = cfg.path_of("storage.logs_dir") / "progress.json"
     main(["--config", str(p), "--log-level", "WARNING", "dq"])
     st = read_state(path)
-    assert st["running"] is False and "dq" in st["command"]
+    assert st["running"] is False and "dq" in st["command"] and st["exit_code"] == 0
     path.unlink()
     PROGRESS.reset()
     main(["--config", str(p), "--log-level", "WARNING", "--no-progress", "dq"])

@@ -124,6 +124,7 @@ class Progress:
         self.path = Path(path) if path else None
         self.plain_interval = plain_interval
         self.command = command
+        self.exit_code = None
         self.started, self.started_wall = time.monotonic(), time.time()
         self._last_plain = self.started          # first plain line after one interval: short commands stay quiet
         _log.CONSOLE_HOOKS["before"] = self.clear
@@ -209,9 +210,16 @@ class Progress:
             tail.append(f"ETA {_fmt_secs(eta)}")
         return f"{text} · {' · '.join(tail)}"
 
+    def finish(self, exit_code: int) -> None:
+        """Record the top-level command's exit code in the progress file (FINISHED vs FAILED)."""
+        self.exit_code = int(exit_code)
+        if self.enabled and not self.levels:
+            self._update(force=True, final=True)
+
     def state(self, final: bool = False) -> dict:
         now = time.monotonic()
         return {"pid": os.getpid(), "command": self.command, "running": not final,
+                "exit_code": getattr(self, "exit_code", None) if final else None,
                 "started_at_unix": round(self.started_wall, 3), "updated_at_unix": round(time.time(), 3),
                 "elapsed_seconds": round(now - self.started, 1), "line": self.line(now) if not final else "",
                 "levels": [{"label": l.label, "done": l.done, "total": l.total, "detail": l.detail,
