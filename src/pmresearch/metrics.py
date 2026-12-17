@@ -79,6 +79,57 @@ def capital_deployed(cash_flows: pd.Series) -> float:
     return float(max(0.0, outlay.max()))
 
 
+def capital_at_risk(open_cost_ts: np.ndarray, open_cost: np.ndarray, start_unix: int, end_unix: int) -> float:
+    """Peak cost basis of open positions during [start, end], counting positions carried into the window.
+
+    open_cost is the running cost basis of everything held (from the start of the history), one value per ledger
+    row: each trading/settlement row changes it by -cash_flow + realized (a buy adds its cost, a sell / merge /
+    redeem removes the cost of what left). Measuring capital as the net cash outlay since the window start (the
+    former definition) gave almost nothing for a wallet whose carried-in positions paid out inside the window:
+    2,609 of capital against 5.8M of volume and a drawdown/capital of 276 for one wallet (2026-12-17)."""
+    if len(open_cost) == 0:
+        return 0.0
+    before = open_cost_ts < start_unix
+    carried = float(open_cost[before][-1]) if before.any() else 0.0
+    inside = open_cost[(open_cost_ts >= start_unix) & (open_cost_ts <= end_unix)]
+    return float(max(0.0, carried, float(inside.max()) if len(inside) else 0.0))
+
+
+def ledger_fills(activity: pd.DataFrame | None, trades: pd.DataFrame | None) -> pd.DataFrame:
+    """Every fill of each wallet, shaped like the trades table, for trade counts, volume and behaviour metrics.
+
+    Fills come from the TRADE rows of /v2/activity (the ledger's source). /v2/trades returns taker fills only by
+    default (1,669 of 20,506 fills for one sampled wallet), so maker-heavy wallets looked inactive; its rows are
+    used only for wallets without activity, and to carry maker/taker roles inferred on them (--roles)."""
+    if activity is None or activity.empty or "type" not in activity:
+        return trades if trades is not None else pd.DataFrame()
+    a = activity[activity["type"].astype(str).str.upper() == "TRADE"]
+
+    def col(name, default=None):
+        return a[name] if name in a else pd.Series(default, index=a.index)
+
+    size, price = pd.to_numeric(col("size"), errors="coerce"), pd.to_numeric(col("price"), errors="coerce")
+    fills = pd.DataFrame({
+        "trade_uid": col("activity_uid"), "wallet": col("wallet").astype(str).str.lower(),
+        "side": col("side").astype(str).str.upper(), "token_id": col("token_id"), "condition_id": col("condition_id"),
+        "outcome": col("outcome"), "outcome_index": col("outcome_index"), "size": size, "price": price,
+        "usdc_value": size * price, "fee_usdc": col("fee_usdc"), "role": "unknown", "ts": col("ts"),
+        "ts_unix": col("ts_unix"), "tx_hash": col("tx_hash"), "title": col("title"), "slug": col("slug"),
+        "event_slug": col("event_slug"), "source": col("source")})
+    if trades is not None and not trades.empty:
+        if "role" in trades:
+            keys = ["tx_hash", "token_id", "side", "size", "price"]
+            known = trades[trades["role"].isin(["maker", "taker"])]
+            if not known.empty and all(k in known for k in keys):
+                roles = known.drop_duplicates(keys).set_index(keys)["role"]
+                idx = pd.MultiIndex.from_frame(fills[keys])
+                fills["role"] = pd.Series(roles.reindex(idx).values, index=fills.index).fillna("unknown")
+        rest = trades[~trades["wallet"].astype(str).str.lower().isin(set(fills["wallet"]))]
+        if not rest.empty:
+            fills = pd.concat([fills, rest], ignore_index=True)
+    return fills.reset_index(drop=True)
+
+
 def timing_ratios(buys: pd.DataFrame, markets: pd.DataFrame | None, front_min: float, late_min: float) -> tuple[float, float]:
     """timing_ratio = share of BUY fills within the first `front_min` minutes after market start;
     late_ratio = share of BUY fills within the last `late_min` minutes before market end.
@@ -149,6 +200,12 @@ def compute_metrics(trades: pd.DataFrame, ledger: LedgerResult, markets: pd.Data
         tw_all = trades[trades["wallet"] == w]
         lw_all = led[led["wallet"] == w] if not led.empty else led
         first_ts = tw_all["ts_unix"].min() if not tw_all.empty else np.nan
+        if not lw_all.empty:
+            tr = lw_all[lw_all["category"].isin(["trading", "settlement"])]
+            oc_ts = tr["ts_unix"].to_numpy(dtype=float)
+            oc = (-tr["cash_flow_usdc"].astype(float) + tr[f"realized_{method}"].astype(float)).cumsum().to_numpy()
+        else:
+            oc_ts, oc = np.array([]), np.array([])
         # whether the wallet is a Crypto trader is judged once, on its whole fetched history, for every window
         share_all = crypto_share(lw_all, known_markets, crypto_markets)
         for win in windows:
@@ -185,8 +242,7 @@ def compute_metrics(trades: pd.DataFrame, ledger: LedgerResult, markets: pd.Data
             r["unrealized_pnl"] = float(summ.loc[w, f"unrealized_{method}"]) if w in summ.index else 0.0
             inc = r["income_usdc"] if cfg.get("pnl.include_income_in_total", True) else 0.0
             r["total_pnl"] = r["realized_pnl"] + settle + r["unrealized_pnl"] + inc - r["fees_usdc"]
-            flows = lw.loc[lw["category"].isin(["trading", "settlement"]), "cash_flow_usdc"] if not lw.empty else pd.Series(dtype=float)
-            cap = capital_deployed(flows)
+            cap = capital_at_risk(oc_ts, oc, st_unix, as_of_unix)
             r["capital_deployed"] = cap
             r["roi"] = r["total_pnl"] / cap if cap > EPS else float("nan")
             # market-level pnl

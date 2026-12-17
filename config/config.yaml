@@ -367,6 +367,12 @@ screening:                           # hard filters, applied before scoring
   # only wallets whose PnL could be reconciled with the API (fetch not page-capped, history back to the join date):
   # a truncated history books sells without their buys and can show profits that are not there
   require_verifiable_pnl: true
+  # ... and its total PnL must agree with the API's economic_pnl within max(this share, max_pnl_gap_usd). 5%: on full,
+  # untruncated histories the explained gaps sampled 2026-12-17 were within ~4% (the API's two endpoints value open
+  # positions up to ~10k apart; entry fees of open positions are booked by the API only at close), while gaps that
+  # pointed to missing or mis-booked history were 7.6%, 20.5% and 883%.
+  max_pnl_gap_pct: 0.05
+  max_pnl_gap_usd: 1000               # absolute allowance, so wallets with a small total are not failed on rounding
   # This study is the Crypto section: a wallet passes only when at least this share of its traded volume (ledger fills,
   # volume-weighted, over its whole fetched history: one verdict for every window) is in Crypto markets. 0.5 = mainly a
   # Crypto trader; its PnL and strategy labels then describe Crypto trading. Sampled 2026-12-17 (whole history):

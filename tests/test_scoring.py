@@ -84,3 +84,21 @@ def test_crypto_share_filter(cfg):
     m.loc[m["wallet"] == "0xgood2", "crypto_share"] = 0.1
     s = score_wallets(m, cfg.with_overrides({"screening.min_crypto_share": 0.5}))[0].set_index("wallet")
     assert s.loc["0xgood1", "passed_filters"] and not s.loc["0xgood2", "passed_filters"]
+
+
+def test_pnl_gap_beyond_the_allowed_share_fails_verification():
+    def rows(w, diff, api, field="total_pnl_fifo+open_position_fees"):
+        return [{"wallet": w, "api_field": "user_stats.economic_pnl", "computed_field": field, "comparable": True,
+                 "diff": diff, "api_value": api, "scope_note": ""}]
+    recon = pd.DataFrame(rows("0xok", 4_000, 100_000) + rows("0xfar", 20_500, 100_000)
+                         + rows("0xsmall", 900, 3_000)                                  # 30%, but 900 USDC
+                         + rows("0xplain", 9_000, 100_000, "total_pnl_fifo")
+                         + rows("0xplain", 1_000, 100_000)[:0])
+    v = verification_status(recon, 0.05, 1000)
+    assert v["0xok"] == (True, "") and v["0xsmall"] == (True, "")
+    assert not v["0xfar"][0] and "+20.5%" in v["0xfar"][1] and "allowed 5%" in v["0xfar"][1]
+    assert not v["0xplain"][0]                                    # falls back to the plain total row
+    # API convention preferred: plain total off by 9%, total + open-position fees off by 1%
+    both = pd.DataFrame(rows("0xw", 9_000, 100_000, "total_pnl_fifo") + rows("0xw", 1_000, 100_000))
+    assert verification_status(both, 0.05, 0)["0xw"] == (True, "")
+    assert verification_status(recon)["0xfar"] == (True, "")    # no gap limit: comparability only

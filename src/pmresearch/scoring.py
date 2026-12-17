@@ -84,10 +84,14 @@ def _normalize(series: pd.Series, spec: dict) -> pd.Series:
     return out
 
 
-def verification_status(recon: pd.DataFrame | None) -> dict[str, tuple[bool, str]]:
-    """Per wallet: can its computed PnL be checked against the API at all? True when at least one user-stats
-    reconciliation row is comparable (fetch not cut by a page cap, history back to the join date: see
-    pnl.history_scope); otherwise False with the reason. Wallets without user-stats rows are absent."""
+def verification_status(recon: pd.DataFrame | None, max_gap_pct: float | None = None,
+                        max_gap_usd: float = 0.0) -> dict[str, tuple[bool, str]]:
+    """Per wallet: is its computed PnL verified against the API? It must be comparable (at least one user-stats
+    row comparable: fetch not cut by a page cap, history back to the join date or from the start; see
+    pnl.history_scope) and, with max_gap_pct, its total PnL must agree with the API's economic_pnl within
+    max(max_gap_pct * |API value|, max_gap_usd). The total on the API's own convention is used (local total + fees
+    of still-open positions, which the API books only at close) when present. Wallets without user-stats rows are
+    absent."""
     out: dict[str, tuple[bool, str]] = {}
     if recon is None or recon.empty or "comparable" not in recon:
         return out
@@ -96,6 +100,19 @@ def verification_status(recon: pd.DataFrame | None) -> dict[str, tuple[bool, str
         comp = g["comparable"].fillna(False).astype(bool)
         if comp.any():
             out[w] = (True, "")
+            if max_gap_pct is not None:
+                tot = g[comp & g["computed_field"].astype(str).str.startswith("total_pnl_")]
+                conv = tot[tot["computed_field"].astype(str).str.endswith("+open_position_fees")]
+                row = (conv if not conv.empty else tot).head(1)
+                if row.empty:
+                    out[w] = (False, "no total-PnL reconciliation row")
+                else:
+                    diff, api = float(row["diff"].iloc[0]), float(row["api_value"].iloc[0])
+                    allowed = max(float(max_gap_pct) * abs(api), float(max_gap_usd or 0))
+                    if abs(diff) > allowed:
+                        pct = f"{diff / abs(api):+.1%}" if api else f"{diff:+,.0f} USDC"
+                        out[w] = (False, f"total PnL {pct} vs API economic_pnl (allowed {float(max_gap_pct):.0%} "
+                                         f"or {float(max_gap_usd or 0):,.0f} USDC)")
         else:
             notes = sorted({str(n).split("; user-stats as of")[0] for n in g["scope_note"].dropna() if n})
             out[w] = (False, "; ".join(notes) or "reconciliation not comparable")

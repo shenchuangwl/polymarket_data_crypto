@@ -357,6 +357,7 @@ def _ledger(ctx: Ctx):
         p = pos.sort_values("snapshot_at_utc").groupby("token_id").tail(1)
         marks = {str(t): float(x) for t, x in zip(p["token_id"], p["current_price"]) if pd.notna(x)}
     events = build_events(act, trades, chain_fees=_chain_fees(ctx, act, trades))
+    ctx._activity = act                       # reused by metrics for the wallets' fills
     res = run_ledger(events, cond_tokens, winners, marks, bool(ctx.cfg.get("pnl.include_income_in_total", True)))
     return res, trades, markets, pos
 
@@ -396,8 +397,10 @@ def cmd_pnl(ctx: Ctx) -> int:
 
 
 def cmd_metrics(ctx: Ctx) -> int:
-    from pmresearch.metrics import compute_metrics
+    from pmresearch.clean import clean_trades
+    from pmresearch.metrics import compute_metrics, ledger_fills
     res, trades, markets, _ = _ledger(ctx)
+    trades, _clog = clean_trades(ledger_fills(getattr(ctx, "_activity", None), trades), ctx.cfg)
     if trades is None or trades.empty:
         print("no trades stored")
         return EXIT_OK
@@ -421,8 +424,10 @@ def cmd_score(ctx: Ctx) -> int:
     if m.empty:
         print("no wallet_metrics; run `metrics` first")
         return EXIT_OK
-    scores, comps = score_wallets(m, ctx.cfg, ctx.args.preset,
-                                  verification_status(ctx.storage.table("pnl_reconciliation")))
+    scr = ctx.cfg.get("screening", {}) or {}
+    ver = verification_status(ctx.storage.table("pnl_reconciliation"), scr.get("max_pnl_gap_pct"),
+                              float(scr.get("max_pnl_gap_usd", 0) or 0))
+    scores, comps = score_wallets(m, ctx.cfg, ctx.args.preset, ver)
     ctx.storage.insert("wallet_scores", scores, mode="replace")
     ctx.storage.insert("wallet_score_components", comps, mode="append")
     s = scores[scores["window_name"] == ctx.args.window] if ctx.args.window else scores
@@ -436,8 +441,10 @@ def cmd_features(ctx: Ctx) -> int:
     if m.empty:
         print("no wallet_metrics; run `metrics` first")
         return EXIT_OK
-    trades = _clean_trades(ctx)
+    from pmresearch.clean import clean_trades
+    from pmresearch.metrics import ledger_fills
     markets, act = ctx.storage.table("markets"), ctx.storage.table("activity")
+    trades, _clog = clean_trades(ledger_fills(act, _clean_trades(ctx)), ctx.cfg)
     ph = ctx.storage.table("price_history")
     kl = ctx.storage.table("binance_klines")
     feats, labels = label_all(trades, m, ctx.cfg, markets, act, ph if not ph.empty else None,
