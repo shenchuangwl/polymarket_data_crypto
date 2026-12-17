@@ -54,6 +54,15 @@ def hard_filter_reasons(row: dict, screening: dict) -> list[str]:
             reasons.append(msg.format(v=v, t=t))
     if screening.get("require_clean", False) and row.get("flag_contract_like"):
         reasons.append("flagged contract_like")
+    if screening.get("min_crypto_share") is not None:
+        share, known = val("crypto_share"), val("crypto_share_known")
+        need_known = float(screening.get("min_crypto_share_known", 0.9))
+        if share is None or known is None or known < need_known:
+            k = "n/a" if known is None else f"{known:.0%}"
+            reasons.append(f"crypto_share unknown: {k} of traded volume in stored markets < {need_known:.0%} "
+                           "(run `markets --from-wallets`)")
+        elif share < float(screening["min_crypto_share"]):
+            reasons.append(f"crypto_share {share:.2f} < {screening['min_crypto_share']} (not mainly a Crypto trader)")
     return reasons
 
 

@@ -14,7 +14,8 @@ def _metrics():
     base = {"window_name": "30d", "trade_count": 200, "active_days": 20, "history_days": 60, "volume_usdc": 50_000,
             "dominance": 0.2, "max_drawdown_frac": 0.1, "roi": 0.3, "total_pnl": 1000, "sharpe_daily": 2.0,
             "profit_factor": 2.0, "win_rate_market": 0.6, "consistency_weekly": 0.7, "bilateral_ratio": 0.8,
-            "timing_ratio": 0.5, "hold_to_resolution_ratio": 0.5, "maker_ratio": 0.4, "flag_contract_like": False}
+            "timing_ratio": 0.5, "hold_to_resolution_ratio": 0.5, "maker_ratio": 0.4, "flag_contract_like": False,
+            "crypto_share": 0.95, "crypto_share_known": 1.0}
     rows = [dict(base, wallet="0xgood1"), dict(base, wallet="0xgood2", total_pnl=500, roi=0.1, sharpe_daily=1.0),
             dict(base, wallet="0xfew", trade_count=10, dominance=0.9),
             dict(base, wallet="0xoutlier", roi=500.0)]
@@ -68,3 +69,18 @@ def test_unverifiable_pnl_fails_the_hard_filters(cfg):
     assert "no user-stats reconciliation" in s.loc["0xoutlier", "filter_reasons"]
     unchecked = score_wallets(_metrics(), cfg2)[0].set_index("wallet")             # no verification given
     assert unchecked.loc["0xgood2", "passed_filters"]
+
+
+def test_crypto_share_filter(cfg):
+    """Mainly-Crypto wallets only; a share computed on too little classified volume counts as unknown."""
+    scr = {"min_crypto_share": 0.5, "min_crypto_share_known": 0.9}
+    assert hard_filter_reasons({"crypto_share": 0.8, "crypto_share_known": 0.95}, scr) == []
+    r = hard_filter_reasons({"crypto_share": 0.2, "crypto_share_known": 1.0}, scr)
+    assert len(r) == 1 and "not mainly a Crypto trader" in r[0]
+    assert "unknown: 60%" in hard_filter_reasons({"crypto_share": 0.9, "crypto_share_known": 0.6}, scr)[0]
+    assert "unknown: n/a" in hard_filter_reasons({}, scr)[0]
+    assert hard_filter_reasons({}, {}) == []                                     # filter off without the key
+    m = _metrics()
+    m.loc[m["wallet"] == "0xgood2", "crypto_share"] = 0.1
+    s = score_wallets(m, cfg.with_overrides({"screening.min_crypto_share": 0.5}))[0].set_index("wallet")
+    assert s.loc["0xgood1", "passed_filters"] and not s.loc["0xgood2", "passed_filters"]

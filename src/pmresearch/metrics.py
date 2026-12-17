@@ -107,6 +107,24 @@ def price_band_shares(buys: pd.DataFrame, bands: list[float]) -> dict:
 
 
 # ----------------------------------------------------------------------------- main
+def crypto_share(ledger_rows: pd.DataFrame, known: set, crypto: set) -> tuple[float, float]:
+    """(Crypto share, classified share) of a wallet's traded volume, from its ledger trades (all fills: the ledger is
+    built from /v2/activity; /v2/trades returns taker fills only by default). Crypto share = Crypto-market volume /
+    volume in markets whose classification is stored; classified share = that volume / all traded volume (markets
+    not stored yet are unknown, not non-Crypto: `markets --from-wallets` fetches them). NaN without trades."""
+    if ledger_rows is None or ledger_rows.empty or "kind" not in ledger_rows:
+        return float("nan"), float("nan")
+    t = ledger_rows[ledger_rows["kind"].isin(["TRADE_BUY", "TRADE_SELL"])]
+    v = t["cash_flow_usdc"].abs()
+    total = float(v.sum())
+    if total <= EPS:
+        return float("nan"), float("nan")
+    in_known = t["condition_id"].isin(known)
+    known_v = float(v[in_known].sum())
+    share = float(v[in_known & t["condition_id"].isin(crypto)].sum() / known_v) if known_v > EPS else float("nan")
+    return share, known_v / total
+
+
 def compute_metrics(trades: pd.DataFrame, ledger: LedgerResult, markets: pd.DataFrame | None, cfg: Config,
                     as_of: datetime | None = None, windows: list[str] | None = None,
                     closed_positions: pd.DataFrame | None = None) -> pd.DataFrame:
@@ -122,6 +140,8 @@ def compute_metrics(trades: pd.DataFrame, ledger: LedgerResult, markets: pd.Data
     openp = ledger.open_positions if ledger.open_positions is not None else pd.DataFrame()
     mk = markets if markets is not None else pd.DataFrame()
     updown = set(mk.loc[(mk.get("is_updown") == True) & (mk.get("is_crypto") == True), "condition_id"]) if not mk.empty else set()  # noqa: E712
+    known_markets = set(mk["condition_id"]) if not mk.empty else set()
+    crypto_markets = set(mk.loc[mk.get("is_crypto") == True, "condition_id"]) if not mk.empty else set()  # noqa: E712
     rows = []
     wallets = sorted(set(trades["wallet"]) | (set(led["wallet"]) if not led.empty else set()))
     for w in wallets:
@@ -236,6 +256,7 @@ def compute_metrics(trades: pd.DataFrame, ledger: LedgerResult, markets: pd.Data
             r["maker_ratio"] = float((known["role"] == "maker").mean()) if len(known) else float("nan")
             vol = tw["size"] * tw["price"]
             r["crypto_updown_share"] = float(vol[tw["condition_id"].isin(updown)].sum() / vol.sum()) if vol.sum() > EPS else float("nan")
+            r["crypto_share"], r["crypto_share_known"] = crypto_share(lw, known_markets, crypto_markets)
             r["bilateral_ratio"] = bilateral_ratio(tw) if len(tw) else float("nan")
             r["timing_ratio"], r["late_ratio"] = timing_ratios(buys, mk if not mk.empty else None,
                                                                float(mc.get("timing_window_minutes", 4)),

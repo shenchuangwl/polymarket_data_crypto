@@ -366,6 +366,11 @@ screening:                           # hard filters, applied before scoring
   # only wallets whose PnL could be reconciled with the API (fetch not page-capped, history back to the join date):
   # a truncated history books sells without their buys and can show profits that are not there
   require_verifiable_pnl: true
+  # This study is the Crypto section: a wallet passes only when at least this share of its traded volume (ledger fills,
+  # volume-weighted) is in Crypto markets. 0.5 = mainly a Crypto trader; its PnL and strategy labels then describe
+  # Crypto trading. Sampled 2026-12-17: 0xa163 / 0x216b trade almost only Crypto, 0x93fb mostly elections/geopolitics.
+  min_crypto_share: 0.5
+  min_crypto_share_known: 0.9        # the share needs >= 90% of the volume in stored markets, else "unknown"
 
 scoring:
   preset: default
@@ -502,7 +507,10 @@ report:
 # in fetch_log; resumes reuse them. refresh = newest covered/stored point minus the overlap, up to now.
 incremental:
   overlap_seconds: 3600               # trades / activity / transfers / price history
-  trades_slice_seconds: 604800        # /v2/trades has no sort param: walk 7-day slices newest -> oldest
+  # /v2/trades has no sort param: walk slices newest -> oldest. Each slice costs >= 1 page even when empty; 30 days
+  # (was 7) cuts a 180-day window from 26 to 6 slices. A capped slice still records its covered range when the items
+  # came newest-first (they did on 2026-12-17), so larger slices lose nothing.
+  trades_slice_seconds: 2592000
   activity_slice_seconds: null        # /v2/activity is requested with sort_direction=DESC (one slice)
   markets_overlap_hours: 48           # closed markets: end_date_min = newest stored end_date - this
   klines_overlap_bars: 2
@@ -512,7 +520,12 @@ phases:
   sample_wallets: 5
   leaderboard_max_pages: 2
   markets_max_pages: null             # per end-date slice; null = read every page of each slice
-  wallet_fetch_max_pages: 20
+  # page budget per endpoint per wallet run (~500 rows a page). 1000 covers the heaviest sampled wallet's whole history
+  # (0xa163: ~215k fills since 2025-06, ~500 activity pages) twice over; most wallets need a few pages.
+  wallet_fetch_max_pages: 1000
+  # phase 3 window: all history, because scoring requires a PnL verifiable against the API's all-time figures
+  # (screening.require_verifiable_pnl), which needs the history back to the wallet's join date
+  wallet_since: all
 
 # Scheduler (python -m pmresearch.scheduler --once|--loop). Daily data jobs use --refresh: snapshot endpoints
 # (markets open list, leaderboard, biggest winners, positions, holders, user-pnl) are re-fetched into a dated

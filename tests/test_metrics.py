@@ -52,3 +52,17 @@ def test_compute_metrics_matches_ledger_total_for_all_window(cfg):
     assert allw["win_rate_market"] == pytest.approx(0.5)
     w24 = m[m["window_name"] == "24h"].iloc[0]
     assert w24["trade_count"] == 0
+
+
+def test_crypto_share_from_ledger_fills():
+    """Volume-weighted over all ledger fills; markets not stored are unknown, not non-Crypto."""
+    from pmresearch.metrics import crypto_share
+    led = pd.DataFrame([{"kind": "TRADE_BUY", "condition_id": "btc", "cash_flow_usdc": -60.0},
+                        {"kind": "TRADE_SELL", "condition_id": "btc", "cash_flow_usdc": 20.0},
+                        {"kind": "TRADE_BUY", "condition_id": "election", "cash_flow_usdc": -20.0},
+                        {"kind": "TRADE_BUY", "condition_id": "unstored", "cash_flow_usdc": -100.0},
+                        {"kind": "INCOME", "condition_id": None, "cash_flow_usdc": 500.0},
+                        {"kind": "REDEEM", "condition_id": "election", "cash_flow_usdc": 900.0}])
+    share, known = crypto_share(led, {"btc", "election"}, {"btc"})
+    assert share == 80 / 100 and known == 100 / 200
+    assert all(x != x for x in crypto_share(pd.DataFrame(), set(), set()))

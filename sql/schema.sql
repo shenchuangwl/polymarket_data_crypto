@@ -258,6 +258,9 @@ CREATE TABLE IF NOT EXISTS wallet_metrics (
     computed_at_utc       TIMESTAMP,
     PRIMARY KEY (wallet, window_name, as_of_utc)
 );
+-- share of traded volume in Crypto markets (of the volume whose market is stored) and the share that is classified
+ALTER TABLE wallet_metrics ADD COLUMN IF NOT EXISTS crypto_share DOUBLE;
+ALTER TABLE wallet_metrics ADD COLUMN IF NOT EXISTS crypto_share_known DOUBLE;
 
 CREATE TABLE IF NOT EXISTS wallet_scores (
     wallet           VARCHAR,

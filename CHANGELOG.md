@@ -20,8 +20,16 @@
   支付时计入；这一行按 API 的口径比较。未平仓手续费按仍持有的份额比例计算（已部分卖出的只计剩余部分，舍入留下的零头几乎不计）。
 - `backtest --any-market`：默认只回测 Crypto 市场。`markets --from-wallets` 会存入钱包交易过的非 Crypto 市场，此前会混入
   回测的市场范围和幸存者偏差统计。
+- 评分硬过滤 `screening.min_crypto_share`（默认 0.5）：只保留以 Crypto 为主的钱包。新指标 `crypto_share` 是钱包成交额
+  （来自账本的全部成交，按成交额加权）中 Crypto 市场的占比，`crypto_share_known` 是其中市场已入库、能分类的成交额占比；
+  能分类的低于 `min_crypto_share_known`（默认 0.9）时记为「未知」，也不通过。`wallet_metrics` 新增这两列（旧数据库自动加列），
+  报告的关键指标表也加了 `crypto_share`。
 
 ### 变更
+- 钱包抓取放宽：`phases.wallet_fetch_max_pages` 由 20 改为 1000（抽样中最重的钱包全部历史约 500 页 activity）；
+  `incremental.trades_slice_seconds` 由 7 天改为 30 天（空分片也要花 1 页，180 天由 26 片减为 6 片）。
+- `run-phase 3` 按 `phases.wallet_since`（默认 `all`）抓取全部历史，因为评分要求盈亏能与 API 的全部历史对账；并在之后执行
+  `markets --from-wallets`，补齐这些钱包交易过的市场（结算结果与 Crypto 分类）。手动 `fetch-wallet --since` 默认仍是 180d。
 - 对账选用与该钱包持仓快照时间最接近的一次 user-stats（按 API 自己的计算时间 `all_time_pnl.timestamp`，它每小时更新），
   不再总用最新的一次；所用快照时间写在 `scope_note` 里。
 

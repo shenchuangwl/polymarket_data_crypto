@@ -701,7 +701,8 @@ def cmd_report(ctx: Ctx) -> int:
 PHASES = {
     1: ("status + crypto market catalogue", [["status"], ["markets"]]),
     2: ("leaderboard -> candidate wallets", [["leaderboard"], ["wallets"]]),
-    3: ("fetch trades/activity/positions for the wallet sample", [["fetch-wallet"]]),
+    3: ("fetch trades/activity/positions for the wallet sample, then the markets they traded",
+        [["fetch-wallet"], ["markets", "--from-wallets"]]),
     4: ("clean + PnL ledger + metrics + data quality", [["pnl"], ["metrics"], ["dq"]]),
     5: ("score + strategy features/labels", [["score"], ["features"]]),
     6: ("baseline backtests + report", [["backtest"], ["report"]]),
@@ -719,7 +720,8 @@ def cmd_run_phase(ctx: Ctx) -> int:
     extra = {"leaderboard": ["--max-pages", str(ctx.cfg.get("phases.leaderboard_max_pages", 2))],
              "markets": ([] if ctx.cfg.get("phases.markets_max_pages") is None
                          else ["--max-pages", str(ctx.cfg.get("phases.markets_max_pages"))]),
-             "fetch-wallet": ["--sample", str(ctx.args.sample or ctx.cfg.get("phases.sample_wallets", 5))]}
+             "fetch-wallet": ["--sample", str(ctx.args.sample or ctx.cfg.get("phases.sample_wallets", 5)),
+                              "--since", str(ctx.cfg.get("phases.wallet_since", "180d"))]}
     mode_flag = ["--force"] if ctx.args.force else (["--refresh"] if ctx.args.refresh else [])
     for k in ("leaderboard", "markets", "fetch-wallet"):
         extra[k] += mode_flag

@@ -167,7 +167,7 @@ def build_report(storage, cfg: Config, out_dir: str | Path | None = None, dq_tab
     md += ["## 关键指标", ""]
     md.append(_md_table(metrics[metrics["window_name"] == win] if not metrics.empty else metrics,
                         ["wallet", "trade_count", "volume_usdc", "total_pnl", "roi", "sharpe_daily", "max_drawdown",
-                         "dominance", "bilateral_ratio", "maker_ratio", "crypto_updown_share"], n))
+                         "dominance", "bilateral_ratio", "maker_ratio", "crypto_share", "crypto_updown_share"], n))
     md += ["", "## 策略标签（推断/假设，非事实）", ""]
     if not labels.empty:
         top = labels[labels["window_name"] == win].sort_values("confidence", ascending=False).groupby("wallet").head(2)
