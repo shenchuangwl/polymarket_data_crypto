@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterable
 
-from pmresearch.http import ApiClient, EndpointSpec, Page, _clean, params_hash
+from pmresearch.http import ApiClient, EndpointSpec, Page, _clean, dig, item_unix, params_hash
 from pmresearch.log import get_logger, log_event
 
 log = get_logger("incremental")
@@ -239,6 +239,9 @@ class WindowedFetcher:
                     break
                 last: Page | None = None
                 lows = []
+                # Endpoints without a sort parameter (e.g. /v2/trades) have no documented order. If every item this
+                # slice returned came newest-first, a cap still leaves [oldest item seen, slice end] contiguous.
+                seen_desc, prev_ts = True, None
                 meta = {"job_key": run.job_key, "window_start": run.window_start, "window_end": run.window_end,
                         "range_unit": self.range_unit}
                 for page in self.client.paginate(self.ep, q, max_pages=budget[0], force=force, ts_field=self.ts_field,
@@ -250,6 +253,13 @@ class WindowedFetcher:
                     run.rows += int(sink(page) or 0)
                     if page.covered_from is not None:
                         lows.append(page.covered_from)
+                    if not self.newest_first and self.ts_field and seen_desc:
+                        for it in page.items:
+                            t = item_unix(dig(it, self.ts_field)) if isinstance(it, dict) else None
+                            if t is None or (prev_ts is not None and t > prev_ts):
+                                seen_desc = False
+                                break
+                            prev_ts = t
                 if last is not None and last.next_cursor is None:
                     contiguous_from = s
                     run.covered_to = max(run.covered_to or e, e)
@@ -261,8 +271,9 @@ class WindowedFetcher:
                         run.covered_to = max(run.covered_to or e, e)
                         continue
                 complete = False
-                if self.newest_first:
-                    # newest-first slice cut by the cap: [oldest item seen, slice end] is covered contiguously
+                if self.newest_first or (seen_desc and lows):
+                    # newest-first slice cut by the cap (requested, or observed for every item returned):
+                    # [oldest item seen, slice end] is covered contiguously
                     run.covered_to = max(run.covered_to or e, e)
                     known = [x for x in (lows + ([run.covered_from] if run.covered_from is not None else []))
                              if x >= s]

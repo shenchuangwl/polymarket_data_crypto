@@ -19,16 +19,17 @@ W = "0x" + "a1" * 20
 class FakeDataApi:
     """Serves /v2/activity and /v2/trades from an in-memory list, honouring start/end/sort_direction/cursor/limit."""
 
-    def __init__(self, records):
+    def __init__(self, records, default_desc=False):
         self.records = records
         self.calls = []
+        self.default_desc = default_desc       # order used when no sort_direction is sent (the live API: newest first)
 
     def __call__(self, req: httpx.Request) -> httpx.Response:
         q = req.url.params
         self.calls.append(dict(q))
         start, end = int(q.get("start", 0)), int(q.get("end", 10**12))
         rows = [r for r in self.records if start <= r["timestamp"] <= end and r["proxy_wallet"] == q.get("user")]
-        desc = q.get("sort_direction") == "DESC"
+        desc = q.get("sort_direction") == "DESC" if "sort_direction" in q else self.default_desc
         rows.sort(key=lambda r: r["timestamp"], reverse=desc)
         off, lim = int(q.get("cursor") or 0), int(q.get("limit"))
         chunk = rows[off:off + lim]
@@ -131,6 +132,21 @@ def test_trades_use_newest_first_slices(cfg):
     assert run.status == "run_capped"
     # without server-side ordering only fully fetched slices count as covered
     assert run.covered_from == NOW - 4 * DAY and run.covered_to == NOW
+
+
+def test_capped_trades_slice_counts_as_covered_only_when_seen_newest_first(cfg):
+    """/v2/trades takes no sort parameter. When a slice is cut by the cap, the part fetched is contiguous from the
+    slice end only if the items arrived newest-first; that is checked on the items, never assumed."""
+    hourly = _records(10, every=3600, kind="trade")                 # all inside one 7-day slice
+    d, _ = _collector(cfg, FakeDataApi(hourly, default_desc=True), page_size=2)
+    d.trades(W, since="7d", max_pages=2, now=NOW)
+    run = d.last_window.runs[0]
+    assert run.status == "run_capped" and run.truncated
+    assert run.covered_to == NOW and run.covered_from == NOW - 3 * 3600 - 60     # 4 newest items seen
+    d2, _ = _collector(cfg, FakeDataApi(hourly, default_desc=False), page_size=2)
+    d2.trades(W, since="7d", max_pages=2, now=NOW)
+    run2 = d2.last_window.runs[0]
+    assert run2.status == "run_capped" and run2.covered_to is None and run2.covered_from is None   # oldest-first
 
 
 def test_snapshot_endpoints_restart_each_day(cfg):
