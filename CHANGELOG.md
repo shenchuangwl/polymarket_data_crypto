@@ -17,6 +17,7 @@
 - **质量检查与报告**：`dq` 检查覆盖率、截断和数据新鲜度；`report` 生成报告。
 - **命令行**：`status`、`markets`、`leaderboard`、`wallets`、`fetch-wallet`、`pnl`、`metrics`、`score`、`features`、`record-books`、`merge-books`、`chain`、`klines`、`price-history`、`transfers`、`holders`、`user-pnl`、`biggest-winners`、`backtest`、`dq`、`report`、`run-phase`。
 - **部署**：`scripts/run_local.sh`、crontab 示例、systemd 定时器、Dockerfile 与 docker-compose。
+- **文档与许可证**：中文 `README.md`（用途、安装、命令、配置、发布流程、限制说明）和 MIT 许可证 `LICENSE`。
 - **版本发布**：语义化版本标签、本更新日志、`scripts/release.py` 发布辅助脚本、GitHub Actions 的 CI 和 Release 工作流（推送 `v*` 标签后自动测试、构建 wheel 与 sdist 并发布）。
 
 ### 说明

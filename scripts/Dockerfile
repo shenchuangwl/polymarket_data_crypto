@@ -3,7 +3,7 @@ FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 TZ=UTC PMRESEARCH_CONFIG=/app/config/config.yaml PMRESEARCH_ROOT=/app
 RUN useradd --create-home --uid 10001 pm
 WORKDIR /app
-COPY pyproject.toml requirements.txt ./
+COPY pyproject.toml requirements.txt README.md LICENSE ./
 COPY src ./src
 COPY config ./config
 COPY sql ./sql

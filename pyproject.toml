@@ -1,11 +1,14 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "pmresearch"
 version = "0.1.0"
 description = "Read-only research toolkit for Polymarket Crypto markets and profitable wallets (no trading, no signing)."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
   "httpx>=0.27",
@@ -17,6 +20,10 @@ dependencies = [
   "duckdb>=1.0",
   "websockets>=12.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/shenchuangwl/polymarket_data_crypto"
+Changelog = "https://github.com/shenchuangwl/polymarket_data_crypto/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 test = ["pytest>=8.0"]
