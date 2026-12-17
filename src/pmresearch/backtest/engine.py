@@ -78,9 +78,12 @@ class MarketView:
             raise LookAheadError(f"lookup at {ts_ms} > now {self._e.now_ms}")
 
     def markets(self) -> list[str]:
-        """Markets that have started (or have no start time) and have not reached their end time."""
+        """Markets with replay data that have started (or have no start time) and have not reached their end time.
+        A market without any event has no prices and cannot be traded, so it is never listed; scanning only these
+        keeps a large market table (the whole Crypto catalogue) from making every event cost O(all markets)."""
         out = []
-        for cid, m in self._e.data.markets.items():
+        for cid in self._e.replay_markets:
+            m = self._e.data.markets[cid]
             if cid in self._e.settled:
                 continue
             if m.start_ts_ms is not None and m.start_ts_ms > self.now_ms:
@@ -166,6 +169,8 @@ class Engine:
         self.equity_rows: list[dict] = []
         self.settle_queue = sorted(((m.settle_ts_ms, cid) for cid, m in data.markets.items()
                                     if m.settle_ts_ms is not None and m.winner_token), key=lambda x: x[0])
+        replay_tokens = {e.token_id for e in data.events}
+        self.replay_markets = [cid for cid, m in data.markets.items() if replay_tokens.intersection(m.token_ids)]
         self.view = MarketView(self)
         self._last_sample = None
 

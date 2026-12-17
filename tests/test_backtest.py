@@ -100,6 +100,25 @@ def test_view_refuses_future_and_outcome_lookups(cfg):
     assert p.errors and all("now" in e or "never visible" in e for e in p.errors)
 
 
+def test_view_lists_only_markets_with_replay_data(cfg):
+    """The whole catalogue can sit in data.markets; only markets with events are offered to strategies (a market
+    without prices cannot be traded) and the universe used by the survivorship guard is unchanged."""
+    mk = pd.DataFrame([updown_market("c1", T0, winner=0)] + [updown_market(f"x{i}", T0) for i in range(50)])
+    d = build_data(mk, None, pd.DataFrame(pair_books("c1", T0, seconds=15 * 60 - 30)))
+    seen = set()
+
+    class Lister(Strategy):
+        name = "lister"
+
+        def on_event(self, view, event):
+            seen.update(view.markets())
+            return []
+
+    res = Engine(cfg, d, Lister()).run()
+    assert seen == {"c1"} and len(d.markets) == 51
+    assert res.metrics["markets"] == 51                       # survivorship universe unchanged
+
+
 def test_out_of_order_events_raise(cfg):
     d = _world()
     d.events = list(reversed(d.events))
