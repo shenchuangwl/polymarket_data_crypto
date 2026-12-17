@@ -8,6 +8,14 @@
 ### 修正
 - `dq` 在真实数据上崩溃：DuckDB 的可空整数列返回 `pd.NA`，原先用 `x == x` 判断缺失值会抛 `TypeError: boolean value of NA is ambiguous`。`dq`、`pnl` 与 CLI 中同类判断统一改用 `pd.notna`。
 - `dq` 结果写 Parquet 失败：截断检查把运行状态字符串（如 `run_capped`）写进 `value`/`threshold` 列，与数值混在一起。现在这两列只要含非数值就整列按文本写出。
+- **PnL 手续费**：实测 `/v2/activity` 的 TRADE 行没有手续费字段，但 `usdc_size` 已含手续费（买入 = 数量×价格 + 手续费，
+  卖出 = 数量×价格 − 手续费；一个历史完整抓取的钱包上，差额合计与 user-stats `fees_paid` 分毫不差）。原先账本把它当作不含手续费，
+  所以本地手续费显示为 0；之后若接上链上手续费（`chain`），同一笔手续费会被重复扣除。现在成交按 数量×价格 入账，差额记为
+  `FEE:activity_implied`，优先级低于链上与 API 字段（同一笔交易只记一次），净现金流不变。
+- PnL 对账：API 的 `realized_pnl` 已扣手续费，改为与本地 `realized − fees`（`realized_net_*`）比较；API 的 `fees_paid`
+  为负数，改为取反后比较。
+- 回测在完整 Crypto 目录（约 14.5 万个市场）上几乎卡死：每个回放事件都遍历全部市场。策略现在只遍历有回放数据的市场，
+  幸存者偏差统计仍按全部市场计算。
 
 ## [0.2.0] - 2026-12-17
 

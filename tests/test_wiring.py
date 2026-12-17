@@ -27,7 +27,7 @@ from pmresearch.collectors.ws_recorder import WsRecorder
 from pmresearch.dq import check_freshness, check_truncation, coverage_checks, summarize, wallet_coverage
 from pmresearch.report import write_table
 from pmresearch.http import ApiClient, MemoryFetchLog
-from pmresearch.pnl import build_events, chain_fee_rows, run_ledger
+from pmresearch.pnl import build_events, chain_fee_rows, reconcile, run_ledger
 from pmresearch.scheduler import Scheduler
 from pmresearch.storage import DuckFetchLog, Storage
 
@@ -171,9 +171,33 @@ def test_fees_booked_from_chain_and_api_when_activity_exists():
     s = run_ledger(ev, {CID: [UP, DOWN]}, {}, {UP: 0.6}).summary.iloc[0]
     assert abs(s["fees"] - 0.07) < 1e-9                    # chain 0.05 wins over the API 0.9 for the same tx
     assert abs(s["fees_chain"] - 0.05) < 1e-9 and abs(s["fees_api"] - 0.02) < 1e-9
-    assert s["fee_basis"] == "chain+api" and abs(s["fee_coverage"] - 2 / 3) < 1e-9
+    # a3 has no fee field but usdc == size * price, i.e. an implied fee of 0: known, so coverage is complete
+    assert s["fee_basis"] == "chain+api" and abs(s["fee_coverage"] - 1.0) < 1e-9
     assert abs(s["fees_unplaced"] - 0.5) < 1e-9            # fee with no time: reported, never booked silently
     assert abs(s["total_pnl_fifo"] - (s["total_pnl_gross_fifo"] - s["fees"])) < 1e-9
+
+
+def test_fee_inside_activity_usdc_is_booked_once():
+    """Live /v2/activity has no fee field and its usdc_size includes the fee (BUY pays more, SELL receives less)."""
+    b = activity(W1, "TRADE", T0_UNIX + 10, CID, UP, "BUY", size=10, usdc=4.2, price=0.4)        # fee 0.20
+    s_ = {**activity(W1, "TRADE", T0_UNIX + 20, CID, UP, "SELL", size=10, usdc=5.7, price=0.6),   # fee 0.30
+          "tx_hash": "0xsell"}
+    act = pd.DataFrame([activity(W1, "DEPOSIT", T0_UNIX, usdc=100), b, s_])
+    ev = build_events(act)
+    trades = ev[ev["kind"].isin(["TRADE_BUY", "TRADE_SELL"])]
+    assert list(trades["usdc"].round(9)) == [4.0, 6.0]                      # booked at size * price
+    assert sorted(ev.loc[ev["kind"] == "FEE", "usdc"].round(9)) == [0.2, 0.3]
+    s = run_ledger(ev, {CID: [UP, DOWN]}, {}, {}).summary.iloc[0]
+    assert abs(s["realized_fifo"] - 2.0) < 1e-9 and abs(s["fees"] - 0.5) < 1e-9
+    assert abs(s["total_pnl_fifo"] - (5.7 - 4.2)) < 1e-9                   # net cash flow unchanged
+    # a chain fee for the BUY transaction replaces the implied one instead of adding to it
+    chain = pd.DataFrame([{"wallet": W1, "tx_hash": b["tx_hash"], "log_index": 0, "fee_usdc": 0.2,
+                           "ts_unix": T0_UNIX + 10, "token_id": UP, "source": "chain_v2"}])
+    s2 = run_ledger(build_events(act, None, chain_fees=chain), {CID: [UP, DOWN]}, {}, {}).summary.iloc[0]
+    assert abs(s2["fees"] - 0.5) < 1e-9 and abs(s2["fees_chain"] - 0.2) < 1e-9
+    # the API's realized_pnl is net of fees and fees_paid is negative
+    rec = reconcile(s.to_frame().T, user_stats={W1: {"all_time_pnl": {"realized_pnl": 1.5, "fees_paid": -0.5}}})
+    assert rec.set_index("computed_field")["within_tolerance"].all()
 
 
 def test_v1_buy_fee_in_shares_is_valued_at_fill_price():

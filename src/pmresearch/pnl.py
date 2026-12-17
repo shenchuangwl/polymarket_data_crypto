@@ -18,13 +18,17 @@ Unrealized PnL = qty * mark - remaining cost basis (unresolved markets only).
 Identity checked in tests:  total_pnl == sum(non-external cash flows) + value of holdings
 (holdings valued at mark, or 1/0 when resolved).
 
-Fees (never netted silently): trade/activity amounts are treated as fee-EXCLUSIVE (as the official v2 Position
-model documents for entry_cost_usdc) and fees are booked as separate FEE events, chosen per (wallet, tx) by
-source priority:
+Fees (never netted silently): trades are booked at their gross amount (size * price) and fees as separate FEE
+events, chosen per (wallet, tx) by source priority:
   1. chain   OrderFilled V2 `fee` (collateral, charged to the order's `maker`; ctf-exchange-v2 Trading.sol) and
              OrderFilled V1 `fee` (collateral when the maker sells; shares valued at the fill price when it buys)
   2. api     fee fields on activity rows, then on trade rows (field names `fee_usdc` / `fee` are UNVERIFIED: the
-             official v2 Trade and TradeActivity models have no fee field)
+             official v2 Trade and TradeActivity models have no fee field). Such amounts are taken as fee-EXCLUSIVE.
+  3. implied live /v2/activity TRADE rows carry no fee field, but their `usdc_size` INCLUDES the fee: a BUY pays
+             size * price + fee, a SELL receives size * price - fee (checked 2026-12-17: for a fully fetched wallet the
+             sum of these differences equals user-stats `fees_paid` to the cent). The difference is booked as
+             FEE:activity_implied and the trade at size * price, so the net cash flow is unchanged and a chain fee for
+             the same transaction replaces it instead of adding to it.
 The summary reports `fees` with a per-source split (`fees_chain`, `fees_api`), `fee_basis`, the share of trade
 events that have fee information (`fee_coverage`) and pre-fee totals (`total_pnl_gross_*`).
 """
@@ -58,8 +62,29 @@ def _num(v, default=0.0) -> float:
         return default
 
 
+def implied_activity_fees(activity: pd.DataFrame) -> pd.Series:
+    """Fee contained in each activity TRADE row's usdc_size (see module docstring), for rows without an explicit
+    fee field: BUY usdc_size - size * price, SELL size * price - usdc_size, floored at 0. NaN where not derivable."""
+    out = pd.Series(np.nan, index=activity.index, dtype=float)
+    if activity.empty or not {"type", "side", "size", "price", "usdc_size"}.issubset(activity.columns):
+        return out
+    size = pd.to_numeric(activity["size"], errors="coerce")
+    price = pd.to_numeric(activity["price"], errors="coerce")
+    usdc = pd.to_numeric(activity["usdc_size"], errors="coerce")
+    side = activity["side"].astype(str).str.upper()
+    gross = size * price
+    diff = np.where(side == "BUY", usdc - gross, gross - usdc)
+    explicit = (pd.to_numeric(activity["fee_usdc"], errors="coerce").notna() if "fee_usdc" in activity
+                else pd.Series(False, index=activity.index))
+    ok = ((activity["type"].astype(str).str.upper() == "TRADE") & side.isin(["BUY", "SELL"]) & (size > 0)
+          & price.notna() & (usdc > 0) & ~explicit)
+    out[ok] = np.clip(diff[ok.to_numpy()], 0.0, None)
+    return out
+
+
 def events_from_activity(activity: pd.DataFrame) -> pd.DataFrame:
-    """Map Data API activity rows to canonical ledger events."""
+    """Map Data API activity rows to canonical ledger events. TRADE amounts are booked net of any implied fee
+    (column fee_implied_usdc, added by build_events), i.e. at size * price."""
     rows = []
     for a in activity.to_dict("records"):
         typ = str(a.get("type") or "").upper()
@@ -68,6 +93,9 @@ def events_from_activity(activity: pd.DataFrame) -> pd.DataFrame:
         price = _num(a.get("price"), np.nan)
         if usdc == 0 and size and not np.isnan(price):
             usdc = size * price
+        implied = _num(a.get("fee_implied_usdc"))
+        if typ == "TRADE" and implied > 0:
+            usdc = usdc - implied if side == "BUY" else usdc + implied
         base = {"wallet": str(a.get("wallet", "")).lower(), "ts_unix": int(_num(a.get("ts_unix"))),
                 "condition_id": a.get("condition_id"), "token_id": a.get("token_id") or None,
                 "outcome_index": a.get("outcome_index"), "ref_uid": a.get("activity_uid"), "subtype": typ}
@@ -168,13 +196,15 @@ def fee_events(activity: pd.DataFrame | None, trades: pd.DataFrame | None,
                         "token_id": r.get("token_id"), "outcome_index": None,
                         "ref_uid": f"{tx}:{r.get('log_index')}", "subtype": f"FEE:{r.get('source', 'chain')}",
                         "kind": "FEE", "qty": 0.0, "usdc": float(r["fee_usdc"])})
-    for label, frame, uid in (("api_activity", activity, "activity_uid"), ("api_trades", trades, "trade_uid")):
-        if frame is None or frame.empty or "fee_usdc" not in frame:
+    for label, frame, uid, col in (("api_activity", activity, "activity_uid", "fee_usdc"),
+                                   ("api_trades", trades, "trade_uid", "fee_usdc"),
+                                   ("activity_implied", activity, "activity_uid", "fee_implied_usdc")):
+        if frame is None or frame.empty or col not in frame:
             continue
         api_seen = set()
         for r in frame.to_dict("records"):
-            fee = r.get("fee_usdc")
-            if fee is None or fee != fee:
+            fee = r.get(col)
+            if not pd.notna(fee):
                 continue
             w, tx = str(r.get("wallet", "")).lower(), str(r.get("tx_hash") or "").lower()
             key = (w, tx) if tx else (w, r.get(uid))
@@ -209,6 +239,7 @@ def build_events(activity: pd.DataFrame | None = None, trades: pd.DataFrame | No
     The returned frame carries per-wallet fee coverage in .attrs['fee_info']."""
     parts = []
     if activity is not None and not activity.empty:
+        activity = activity.assign(fee_implied_usdc=implied_activity_fees(activity))
         parts.append(events_from_activity(activity))
     elif trades is not None and not trades.empty:
         parts.append(events_from_trades(trades))
@@ -479,15 +510,18 @@ def reconcile(summary: pd.DataFrame, positions: pd.DataFrame | None = None, user
         stats = (user_stats or {}).get(w) if user_stats else None
         if stats:
             atp = stats.get("all_time_pnl") or {}
-            add(w, f"realized_{method}", r[f"realized_{method}"], "user_stats.realized_pnl", atp.get("realized_pnl"))
+            # all_time_pnl.realized_pnl is net of fees (realized_pnl = trade_pnl + fees_paid; fees_paid < 0)
+            add(w, f"realized_net_{method}", r[f"realized_{method}"] - r.get("fees", 0.0), "user_stats.realized_pnl",
+                atp.get("realized_pnl"))
             add(w, f"unrealized_{method}", r[f"unrealized_{method}"], "user_stats.unrealized_pnl", atp.get("unrealized_pnl"))
             add(w, "income", r["income"], "user_stats.wallet_income", atp.get("wallet_income"))
             add(w, f"total_pnl_{method}", r[f"total_pnl_{method}"], "user_stats.economic_pnl", atp.get("economic_pnl"))
             # fee fields of the official UserPnlPoint model (py-sdk models/data/portfolio.py): compared, never netted
+            # the API reports fees paid as negative amounts; the ledger keeps them positive
             if atp.get("fees_paid") is not None:
-                add(w, "fees", r.get("fees", 0.0), "user_stats.fees_paid", _num(atp.get("fees_paid"), np.nan))
+                add(w, "fees", r.get("fees", 0.0), "-user_stats.fees_paid", -_num(atp.get("fees_paid"), np.nan))
             elif atp.get("fees") is not None:
-                add(w, "fees", r.get("fees", 0.0), "user_stats.fees", _num(atp.get("fees"), np.nan))
+                add(w, "fees", r.get("fees", 0.0), "-user_stats.fees", -_num(atp.get("fees"), np.nan))
         if positions is not None and not positions.empty and "entry_fees_usdc" in positions:
             p = positions[positions["wallet"] == w]
             if not p.empty and p["entry_fees_usdc"].notna().any():
