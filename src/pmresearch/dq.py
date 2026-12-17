@@ -225,8 +225,10 @@ def fetched_history(fetch_log: pd.DataFrame, endpoints: tuple[str, ...] = ("/v2/
     """Per wallet: what the windowed fetches of its ledger source cover, from the latest run rows.
 
     The first endpoint in `endpoints` with run rows for a wallet is used (activity feeds the ledger; trades only
-    when there is no activity). covered_from = earliest covered point over its runs; truncated = any run not
-    complete. Returns {wallet: {"endpoint", "covered_from", "truncated"}}."""
+    when there is no activity). covered_from = start of the span covered without gaps back from the newest covered
+    point, over all its runs (a later complete run, e.g. since=all, covers what an older capped run missed);
+    truncated = that span starts after the earliest point any run asked for. Returns
+    {wallet: {"endpoint", "covered_from", "truncated"}}."""
     runs = _run_rows(fetch_log)
     if runs.empty:
         return {}
@@ -236,9 +238,19 @@ def fetched_history(fetch_log: pd.DataFrame, endpoints: tuple[str, ...] = ("/v2/
         for w, g in runs[runs["endpoint"] == ep].groupby("_wallet"):
             if not w or w in out:
                 continue
-            cf = pd.to_numeric(g["covered_from"], errors="coerce").dropna()
-            out[w] = {"endpoint": ep, "covered_from": int(cf.min()) if not cf.empty else None,
-                      "truncated": bool((g["status"] != "run_complete").any())}
+            lo = pd.to_numeric(g["covered_from"], errors="coerce")
+            hi = pd.to_numeric(g["covered_to"], errors="coerce")
+            ivs = sorted(((int(a), int(b)) for a, b in zip(lo, hi) if pd.notna(a) and pd.notna(b)),
+                         key=lambda x: -x[1])
+            start = None
+            for a, b in ivs:                       # newest first: extend back while the ranges touch or overlap
+                if start is None or b >= start:
+                    start = a if start is None else min(start, a)
+                else:
+                    break
+            wanted = pd.to_numeric(g["window_start"], errors="coerce").min()
+            out[w] = {"endpoint": ep, "covered_from": start,
+                      "truncated": start is None or (pd.notna(wanted) and start > int(wanted))}
     return out
 
 

@@ -322,6 +322,20 @@ def test_fetched_history_from_run_rows():
     h = fetched_history(fl)
     assert h[W1] == {"endpoint": "/v2/activity", "covered_from": end - 180 * 86400, "truncated": False}
     assert h[W2]["endpoint"] == "/v2/trades" and h[W2]["truncated"]                      # no activity: trades
+    # a later complete since=all run covers what an older capped run missed
+    fl2 = pd.concat([fl, _runs([{"params_hash": "t3", "job_key": f"data:/v2/trades|user={W2}|since=all",
+                                  "endpoint": "/v2/trades", "status": "run_complete", "window_start": 0,
+                                  "window_end": end + 600, "covered_from": 0, "covered_to": end + 600,
+                                  "truncated": False}])])
+    assert fetched_history(fl2)[W2] == {"endpoint": "/v2/trades", "covered_from": 0, "truncated": False}
+    # a gap between runs: only the newest contiguous span counts, and the gap marks it truncated
+    fl3 = _runs([{"params_hash": "g1", "job_key": f"data:/v2/activity|user={W1}|since=180d", "endpoint": "/v2/activity",
+                  "status": "run_complete", "window_start": end - 180 * 86400, "window_end": end - 90 * 86400,
+                  "covered_from": end - 180 * 86400, "covered_to": end - 90 * 86400, "truncated": False},
+                 {"params_hash": "g2", "job_key": f"data:/v2/activity|user={W1}|since=180d", "endpoint": "/v2/activity",
+                  "status": "run_complete", "window_start": end - 10 * 86400, "window_end": end,
+                  "covered_from": end - 10 * 86400, "covered_to": end, "truncated": False}])
+    assert fetched_history(fl3)[W1] == {"endpoint": "/v2/activity", "covered_from": end - 10 * 86400, "truncated": True}
 
 
 def test_freshness_check(cfg):
