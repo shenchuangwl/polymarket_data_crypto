@@ -316,6 +316,7 @@ markets:
   open_lookback_hours: 24             # open snapshot: end date from now - this ...
   open_horizon_hours: 48              # ... to now + this
   slice_hours: 24                     # one listing per UTC day (resumable; finished past days are skipped)
+  condition_batch: 50                 # markets --from-wallets: condition ids per Gamma request (repeated key)
   recent_lookback_hours: 48           # --from-markets (price-history, holders): markets ending in
   recent_horizon_hours: 48            # [now - lookback, now + horizon], up/down only unless --any-market
 

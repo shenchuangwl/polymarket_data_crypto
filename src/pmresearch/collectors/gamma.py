@@ -306,24 +306,27 @@ class GammaCollector:
                   at=datetime.now(timezone.utc).isoformat())
         return mdf, tdf
 
-    def collect_by_conditions(self, condition_ids, force: bool = False) -> tuple[pd.DataFrame, pd.DataFrame]:
+    def collect_by_conditions(self, condition_ids, force: bool = False,
+                              batch: int | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
         """Markets by condition id, any category: e.g. every market a wallet traded, so the PnL ledger knows how they
         resolved (the windowed Crypto listing only holds recent markets). Each market keeps its own classification
         (is_crypto may be False), so Crypto-only consumers are unaffected.
 
-        One request per condition: Gamma reads repeated `condition_ids` keys, and the shared HTTP client sends lists
-        comma-joined, which Gamma answers with no markets (checked 2026-12-17). The keyset listing also returns open
-        markets only unless closed=true is sent (checked 2026-12-17), so closed markets are asked for first and open
-        ones only for the ids still not found. Requests are logged per (condition, closed), so a rerun skips the
-        ones already fetched unless force=True."""
+        Up to `batch` ids per request (markets.condition_batch, default 50), sent as a repeated `condition_ids` key
+        (a comma-joined list matches nothing; 100 ids per request were all returned, checked 2026-12-17). The keyset
+        listing returns open markets only unless closed=true is sent, so closed markets are asked for first and open
+        ones only for the ids still not found. Requests are logged per (batch, closed), so a rerun of the same ids
+        skips what is done unless force=True."""
+        from pmresearch.http import Repeated
         ep = self.cfg.endpoint("gamma", "markets_keyset")
+        batch = int(batch or self.cfg.get("markets.condition_batch", 50) or 50)
         ids = list(dict.fromkeys(str(c) for c in condition_ids if c))
         markets, tokens, found = [], [], set()
         for closed in (True, False):
-            for cid in ids:
-                if cid in found:
-                    continue
-                for page in self.client.paginate(ep, {"condition_ids": cid, "closed": closed}, force=force):
+            todo = [c for c in ids if c not in found]
+            for i in range(0, len(todo), batch):
+                params = {"condition_ids": Repeated(todo[i:i + batch]), "closed": closed}
+                for page in self.client.paginate(ep, params, force=force):
                     rows, toks = [], []
                     for m in page.items:
                         ev = (m.get("events") or [None])[0]

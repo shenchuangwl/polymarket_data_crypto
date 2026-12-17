@@ -14,6 +14,8 @@
   让 PnL 知道它们的结算结果（按结束日期抓取的 Crypto 目录只有近期市场）。实测 Gamma 只认重复的 `condition_ids` 参数、
   且默认只返回未结束市场，所以每个市场单独请求，先 `closed=true`，找不到再查未结束的；请求按条记入 `fetch_log`，可续跑。
   非 Crypto 市场以 `is_crypto = false` 入库，不影响 Crypto 水位线和 `--from-markets` 选择。
+  每次请求最多查 `markets.condition_batch`（默认 50）个市场，以重复的 `condition_ids` 参数发送（实测 100 个一次全部返回），
+  请求次数约为逐个查询的 1/50。HTTP 客户端新增 `Repeated` 类型表示这种重复参数，其余列表参数仍以逗号拼接。
 - 评分硬过滤 `screening.require_verifiable_pnl`（默认开启）：只有盈亏能与 API 对账的钱包（抓取未被页数上限截断、历史已
   覆盖到加入日期）才能通过；否则 `filter_reasons` 写明原因。截断的历史会把找不到买入的卖出整笔算成利润。
 - 对账新增一行 `total_pnl_*+open_position_fees` 对 `economic_pnl`：API 对未平仓持仓的入场手续费要等平仓才计入，账本则在

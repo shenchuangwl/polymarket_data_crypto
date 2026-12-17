@@ -581,6 +581,11 @@ class ApiClient:
             q = {**(_clean(params) or {}), **nxt}
 
 
+class Repeated(list):
+    """A query value sent as the key repeated once per item (?k=a&k=b), not comma-joined: Gamma reads
+    `condition_ids` this way and returns nothing for a comma-joined list (checked 2026-12-17)."""
+
+
 def _clean(params: dict | None) -> dict | None:
     if params is None:
         return None
@@ -590,6 +595,9 @@ def _clean(params: dict | None) -> dict | None:
             continue
         if isinstance(v, bool):
             out[k] = "true" if v else "false"
+        elif isinstance(v, Repeated):
+            if v:
+                out[k] = Repeated(str(x) for x in v)          # stays Repeated if cleaned again
         elif isinstance(v, (list, tuple)):
             if v:
                 out[k] = ",".join(str(x) for x in v)
