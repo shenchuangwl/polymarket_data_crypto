@@ -148,6 +148,8 @@ def compute_metrics(trades: pd.DataFrame, ledger: LedgerResult, markets: pd.Data
         tw_all = trades[trades["wallet"] == w]
         lw_all = led[led["wallet"] == w] if not led.empty else led
         first_ts = tw_all["ts_unix"].min() if not tw_all.empty else np.nan
+        # whether the wallet is a Crypto trader is judged once, on its whole fetched history, for every window
+        share_all = crypto_share(lw_all, known_markets, crypto_markets)
         for win in windows:
             st = window_start(win, as_of)
             st = _naive(st) if st is not None else None
@@ -256,7 +258,7 @@ def compute_metrics(trades: pd.DataFrame, ledger: LedgerResult, markets: pd.Data
             r["maker_ratio"] = float((known["role"] == "maker").mean()) if len(known) else float("nan")
             vol = tw["size"] * tw["price"]
             r["crypto_updown_share"] = float(vol[tw["condition_id"].isin(updown)].sum() / vol.sum()) if vol.sum() > EPS else float("nan")
-            r["crypto_share"], r["crypto_share_known"] = crypto_share(lw, known_markets, crypto_markets)
+            r["crypto_share"], r["crypto_share_known"] = share_all
             r["bilateral_ratio"] = bilateral_ratio(tw) if len(tw) else float("nan")
             r["timing_ratio"], r["late_ratio"] = timing_ratios(buys, mk if not mk.empty else None,
                                                                float(mc.get("timing_window_minutes", 4)),

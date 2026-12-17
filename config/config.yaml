@@ -367,8 +367,9 @@ screening:                           # hard filters, applied before scoring
   # a truncated history books sells without their buys and can show profits that are not there
   require_verifiable_pnl: true
   # This study is the Crypto section: a wallet passes only when at least this share of its traded volume (ledger fills,
-  # volume-weighted) is in Crypto markets. 0.5 = mainly a Crypto trader; its PnL and strategy labels then describe
-  # Crypto trading. Sampled 2026-12-17: 0xa163 / 0x216b trade almost only Crypto, 0x93fb mostly elections/geopolitics.
+  # volume-weighted, over its whole fetched history: one verdict for every window) is in Crypto markets. 0.5 = mainly a
+  # Crypto trader; its PnL and strategy labels then describe Crypto trading. Sampled 2026-12-17 (whole history):
+  # 0xa163 0.999 / 0x216b 1.0 trade almost only Crypto, 0x93fb 0.15 mostly elections/geopolitics.
   min_crypto_share: 0.5
   min_crypto_share_known: 0.9        # the share needs >= 90% of the volume in stored markets, else "unknown"
 

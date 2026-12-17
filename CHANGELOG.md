@@ -22,7 +22,7 @@
   回测的市场范围和幸存者偏差统计。
 - 评分硬过滤 `screening.min_crypto_share`（默认 0.5）：只保留以 Crypto 为主的钱包。新指标 `crypto_share` 是钱包成交额
   （来自账本的全部成交，按成交额加权）中 Crypto 市场的占比，`crypto_share_known` 是其中市场已入库、能分类的成交额占比；
-  能分类的低于 `min_crypto_share_known`（默认 0.9）时记为「未知」，也不通过。`wallet_metrics` 新增这两列（旧数据库自动加列），
+  能分类的低于 `min_crypto_share_known`（默认 0.9）时记为「未知」，也不通过。占比按钱包已抓取的全部历史计算一次，所有时间窗口共用同一结论（某个窗口里碰巧多做了 Crypto 的非 Crypto 钱包不会因此通过）。`wallet_metrics` 新增这两列（旧数据库自动加列），
   报告的关键指标表也加了 `crypto_share`。
 
 ### 变更

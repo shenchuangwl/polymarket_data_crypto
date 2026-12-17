@@ -66,3 +66,16 @@ def test_crypto_share_from_ledger_fills():
     share, known = crypto_share(led, {"btc", "election"}, {"btc"})
     assert share == 80 / 100 and known == 100 / 200
     assert all(x != x for x in crypto_share(pd.DataFrame(), set(), set()))
+
+
+def test_crypto_share_is_judged_on_the_whole_history(cfg):
+    """One verdict per wallet for every window: recent Crypto trades do not make a non-Crypto wallet pass in 24h."""
+    mk = pd.DataFrame([{**updown_market("e1", T0, winner=0), "is_crypto": False, "crypto_asset": None,
+                        "is_updown": False, "question": "Will X win the election?"},
+                       updown_market("c2", T0 + pd.Timedelta(days=2), winner=1)])
+    tr = pd.DataFrame([trade(W1, "e1", "e1-up", 0, "BUY", 100, 0.90, T0_UNIX + 30),        # 90 USDC, not Crypto
+                       trade(W1, "c2", "c2-up", 0, "BUY", 20, 0.50, T0_UNIX + 2 * 86400 + 60)])   # 10 USDC, Crypto
+    cond_tokens, winners = maps_from_markets(mk, tokens_for(mk))
+    led = run_ledger(build_events(None, tr), cond_tokens, winners, {})
+    m = compute_metrics(tr, led, mk, cfg, as_of=T0 + pd.Timedelta(days=2, hours=1), windows=["24h", "all"])
+    assert list(m["crypto_share"]) == [pytest.approx(0.1)] * 2 and list(m["crypto_share_known"]) == [1.0, 1.0]
