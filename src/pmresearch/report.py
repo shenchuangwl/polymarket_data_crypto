@@ -176,9 +176,18 @@ def build_report(storage, cfg: Config, out_dir: str | Path | None = None, dq_tab
         md.append("_尚无标签（运行 `python -m pmresearch features`）_\n")
     md += ["", "## PnL 对账（本地账本 vs API 报告值）", ""]
     if not recon.empty:
-        md.append(f"在容差内: {int(recon['within_tolerance'].sum())}/{len(recon)}\n")
-        md.append(_md_table(recon.sort_values("diff", key=lambda x: x.abs(), ascending=False),
-                            ["wallet", "computed_field", "computed_value", "api_field", "api_value", "diff", "within_tolerance"], n))
+        comp = (recon["comparable"].fillna(True).astype(bool) if "comparable" in recon
+                else pd.Series(True, index=recon.index))
+        rc, rn = recon[comp], recon[~comp]
+        cols = ["wallet", "computed_field", "computed_value", "api_field", "api_value", "diff", "within_tolerance"]
+        md.append(f"可比项在容差内: {int(rc['within_tolerance'].sum())}/{len(rc)}；不可比（只列出，不计入）: {len(rn)}\n")
+        md.append("API 的 user-stats 是全部历史。只有抓取未被截断、且已覆盖到钱包加入日期的钱包才可比；"
+                  "positions 接口只含当前持仓，不与全部历史比较。\n")
+        if not rc.empty:
+            md.append(_md_table(rc.sort_values("diff", key=lambda x: x.abs(), ascending=False), cols, n))
+        if not rn.empty:
+            md += ["", "### 不可比（原因见 scope_note）", ""]
+            md.append(_md_table(rn.sort_values(["wallet", "computed_field"]), cols + ["scope_note"], n))
     else:
         md.append("_尚无对账结果_\n")
     md += ["", "## 回测（模拟，非真实成交）", ""]

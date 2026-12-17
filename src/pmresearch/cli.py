@@ -312,9 +312,11 @@ def cmd_pnl(ctx: Ctx) -> int:
     if not res.ledger.empty:
         ctx.storage.replace_where("pnl_ledger", res.ledger, f"wallet IN ({ph})", wallets)
     pcfg = ctx.cfg.get("pnl", {}) or {}
+    from pmresearch.dq import fetched_history
     rec = reconcile(res.summary, pos, _load_user_stats(ctx), pcfg.get("method", "fifo"),
                     float(pcfg.get("reconciliation_tolerance_usd", 5.0)),
-                    float(pcfg.get("reconciliation_tolerance_pct", 0.02)))
+                    float(pcfg.get("reconciliation_tolerance_pct", 0.02)),
+                    history=fetched_history(ctx.storage.table("fetch_log")))
     if not rec.empty:
         ctx.storage.replace_where("pnl_reconciliation", rec, f"wallet IN ({ph})", wallets)
     m = pcfg.get("method", "fifo")
@@ -323,7 +325,10 @@ def cmd_pnl(ctx: Ctx) -> int:
             "unmarked_positions", "unmodeled_count"]
     _print_df(res.summary[[c for c in cols if c in res.summary]])
     if not rec.empty:
-        print(f"\nreconciliation within tolerance: {int(rec['within_tolerance'].sum())}/{len(rec)}")
+        c = rec[rec["comparable"]]
+        print(f"\nreconciliation within tolerance: {int(c['within_tolerance'].sum())}/{len(c)} comparable rows "
+              f"({len(rec) - len(c)} not comparable: history fetched does not reach the wallet's join date, a capped "
+              f"fetch, or current-positions-only API values; see scope_note)")
     return EXIT_OK
 
 

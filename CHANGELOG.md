@@ -5,6 +5,12 @@
 
 ## [未发布]
 
+### 新增
+- **PnL 对账可比性判断**：`pnl_reconciliation` 新增 `comparable`、`scope_note` 两列（旧数据库打开时自动加列）。API 的
+  user-stats 是全部历史，只有该钱包的抓取未被页数上限截断、且已覆盖到其加入日期（`join_date`）时才可比；positions 接口只含
+  当前持仓，不与全部历史比较。不可比的行照样列出并写明原因，但不计入 `dq` 的对账通过率，改为每个钱包一条
+  `pnl_reconciliation_scope` 警告；报告分「可比」与「不可比」两张表。
+
 ### 修正
 - `dq` 在真实数据上崩溃：DuckDB 的可空整数列返回 `pd.NA`，原先用 `x == x` 判断缺失值会抛 `TypeError: boolean value of NA is ambiguous`。`dq`、`pnl` 与 CLI 中同类判断统一改用 `pd.notna`。
 - `dq` 结果写 Parquet 失败：截断检查把运行状态字符串（如 `run_capped`）写进 `value`/`threshold` 列，与数值混在一起。现在这两列只要含非数值就整列按文本写出。

@@ -24,10 +24,11 @@ from pmresearch.collectors.chain import ChainCollector, decode_log, event_topic
 from pmresearch.collectors.gamma import GammaCollector
 from pmresearch.collectors.price_history import fetch_price_history, history_slices
 from pmresearch.collectors.ws_recorder import WsRecorder
-from pmresearch.dq import check_freshness, check_truncation, coverage_checks, summarize, wallet_coverage
+from pmresearch.dq import (check_freshness, check_reconciliation, check_truncation, coverage_checks,
+                           fetched_history, summarize, wallet_coverage)
 from pmresearch.report import write_table
 from pmresearch.http import ApiClient, MemoryFetchLog
-from pmresearch.pnl import build_events, chain_fee_rows, reconcile, run_ledger
+from pmresearch.pnl import build_events, chain_fee_rows, history_scope, reconcile, run_ledger
 from pmresearch.scheduler import Scheduler
 from pmresearch.storage import DuckFetchLog, Storage
 
@@ -266,6 +267,51 @@ def test_coverage_tolerates_nullable_int_ranges():
     cov = wallet_coverage(pd.DataFrame(), fl, [W1], ["30d"], as_of)
     by_ep = json.loads(cov.iloc[0]["coverage_by_endpoint"])
     assert by_ep["/v2/trades"] == 1.0 and by_ep["/v2/activity"] == 0.0 and cov.iloc[0]["truncated"]
+
+
+def test_reconciliation_compares_all_time_values_only_with_complete_history():
+    """user-stats values are all-time: a ledger is comparable only when its fetch is complete back to join_date."""
+    end = int(pd.Timestamp("2026-12-01").timestamp())
+    join_late, join_early = end - 60 * 86400, end - 900 * 86400
+    hist = lambda cf, trunc=False: {"endpoint": "/v2/activity", "covered_from": cf, "truncated": trunc}  # noqa: E731
+    assert history_scope({"join_date": join_late}, hist(end - 180 * 86400))[0]
+    assert not history_scope({"join_date": join_early}, hist(end - 180 * 86400))[0]          # joined before window
+    assert "page cap" in history_scope({"join_date": join_late}, hist(end - 180 * 86400, True))[1]
+    assert not history_scope({"join_date": join_late}, None)[0]
+    assert not history_scope({}, hist(end - 180 * 86400))[0]                                  # join unknown
+    summ = pd.DataFrame([{"wallet": w, "realized_fifo": 10.0, "settlement_unredeemed_fifo": 0.0, "unrealized_fifo": 0.0,
+                          "income": 0.0, "total_pnl_fifo": 9.0, "fees": 1.0} for w in (W1, W2)])
+    stats = {W1: {"join_date": join_late, "all_time_pnl": {"realized_pnl": 9.0, "fees_paid": -1.0}},
+             W2: {"join_date": join_early, "all_time_pnl": {"realized_pnl": 500.0, "fees_paid": -40.0}}}
+    pos = pd.DataFrame([{"wallet": W1, "total_pnl": -300.0, "entry_fees_usdc": 0.2}])
+    rec = reconcile(summ, pos, stats, history={W1: hist(end - 180 * 86400), W2: hist(end - 180 * 86400)})
+    c = rec[rec["comparable"]]
+    assert set(c["wallet"]) == {W1} and c["within_tolerance"].all()
+    assert not rec[rec["api_field"].str.startswith("positions")]["comparable"].any()      # current positions only
+    assert not rec[rec["wallet"] == W2]["within_tolerance"].any()                         # mismatches, but ...
+    rows = check_reconciliation(rec, 0.8)
+    top = rows[0]
+    assert top["status"] == "pass" and top["value"] == 1.0 and "not comparable" in top["detail"]   # ... not counted
+    scope = {r["scope"]: r for r in rows if r["check"] == "pnl_reconciliation_scope"}
+    assert set(scope) == {W1, W2} and "joined" in scope[W2]["detail"]
+    only_bad = check_reconciliation(rec[rec["wallet"] == W2], 0.8)[0]
+    assert only_bad["status"] == "warn" and only_bad["value"] is None                       # nothing comparable
+
+
+def test_fetched_history_from_run_rows():
+    end = int(pd.Timestamp("2026-12-01").timestamp())
+    fl = _runs([{"params_hash": "a1", "job_key": f"data:/v2/activity|user={W1}|since=180d", "endpoint": "/v2/activity",
+                 "status": "run_complete", "window_start": end - 180 * 86400, "window_end": end,
+                 "covered_from": end - 180 * 86400, "covered_to": end, "truncated": False},
+                {"params_hash": "a2", "job_key": f"data:/v2/activity|user={W1}|since=180d", "endpoint": "/v2/activity",
+                 "status": "run_complete", "window_start": end - 3600, "window_end": end + 86400,
+                 "covered_from": end - 3600, "covered_to": end + 86400, "truncated": False},
+                {"params_hash": "t2", "job_key": f"data:/v2/trades|user={W2}|since=180d", "endpoint": "/v2/trades",
+                 "status": "run_capped", "window_start": end - 180 * 86400, "window_end": end,
+                 "covered_from": end - 9 * 86400, "covered_to": end, "truncated": True}])
+    h = fetched_history(fl)
+    assert h[W1] == {"endpoint": "/v2/activity", "covered_from": end - 180 * 86400, "truncated": False}
+    assert h[W2]["endpoint"] == "/v2/trades" and h[W2]["truncated"]                      # no activity: trades
 
 
 def test_freshness_check(cfg):

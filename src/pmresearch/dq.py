@@ -194,17 +194,51 @@ def check_positions_vs_trades(positions: pd.DataFrame, trades: pd.DataFrame, tol
 
 
 def check_reconciliation(recon: pd.DataFrame, min_pass_frac: float) -> list[dict]:
+    """Share of comparable reconciliation rows within tolerance. Rows marked not comparable (history fetched does not
+    reach the wallet's join date, a capped fetch, current-positions-only API values) cannot pass or fail; they are
+    counted per wallet as a scope warning. Rows from older databases without the flag count as comparable."""
     if recon is None or recon.empty:
         return [_row("pnl_reconciliation", "all", None, min_pass_frac, "warn", "no reconciliation rows (run `pnl`)")]
     out = []
-    frac = float(recon["within_tolerance"].mean())
-    out.append(_row("pnl_reconciliation", "all", round(frac, 4), min_pass_frac, "pass" if frac >= min_pass_frac else "fail",
-                    "share of comparisons within tolerance"))
-    for w, g in recon.groupby("wallet"):
+    comp = recon["comparable"].fillna(True).astype(bool) if "comparable" in recon else pd.Series(True, index=recon.index)
+    rc, rn = recon[comp], recon[~comp]
+    if rc.empty:
+        out.append(_row("pnl_reconciliation", "all", None, min_pass_frac, "warn",
+                        f"no comparable rows ({len(rn)} not comparable: fetch more history, see scope rows)"))
+    else:
+        frac = float(rc["within_tolerance"].mean())
+        out.append(_row("pnl_reconciliation", "all", round(frac, 4), min_pass_frac,
+                        "pass" if frac >= min_pass_frac else "fail",
+                        f"share of comparable rows within tolerance ({len(rc)} comparable, {len(rn)} not comparable)"))
+    for w, g in rc.groupby("wallet"):
         if not g["within_tolerance"].all():
             worst = g.loc[g["diff"].abs().idxmax()]
             out.append(_row("pnl_reconciliation", w, round(float(worst["diff"]), 2), None, "warn",
                             f"{worst['computed_field']} vs {worst['api_field']}"))
+    for w, g in rn.groupby("wallet"):
+        notes = sorted({str(n) for n in g.get("scope_note", pd.Series(dtype=str)).dropna() if n})
+        out.append(_row("pnl_reconciliation_scope", w, len(g), 0, "warn", "; ".join(notes)[:300]))
+    return out
+
+
+def fetched_history(fetch_log: pd.DataFrame, endpoints: tuple[str, ...] = ("/v2/activity", "/v2/trades")) -> dict:
+    """Per wallet: what the windowed fetches of its ledger source cover, from the latest run rows.
+
+    The first endpoint in `endpoints` with run rows for a wallet is used (activity feeds the ledger; trades only
+    when there is no activity). covered_from = earliest covered point over its runs; truncated = any run not
+    complete. Returns {wallet: {"endpoint", "covered_from", "truncated"}}."""
+    runs = _run_rows(fetch_log)
+    if runs.empty:
+        return {}
+    runs = runs.assign(_wallet=runs["job_key"].map(_job_wallet))
+    out: dict[str, dict] = {}
+    for ep in endpoints:
+        for w, g in runs[runs["endpoint"] == ep].groupby("_wallet"):
+            if not w or w in out:
+                continue
+            cf = pd.to_numeric(g["covered_from"], errors="coerce").dropna()
+            out[w] = {"endpoint": ep, "covered_from": int(cf.min()) if not cf.empty else None,
+                      "truncated": bool((g["status"] != "run_complete").any())}
     return out
 
 

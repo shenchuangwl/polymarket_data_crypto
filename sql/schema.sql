@@ -324,6 +324,9 @@ CREATE TABLE IF NOT EXISTS pnl_reconciliation (
     within_tolerance BOOLEAN,
     computed_at_utc TIMESTAMP
 );
+-- whether the local history can be compared with the API value at all (see pnl.reconcile), and why
+ALTER TABLE pnl_reconciliation ADD COLUMN IF NOT EXISTS comparable BOOLEAN;
+ALTER TABLE pnl_reconciliation ADD COLUMN IF NOT EXISTS scope_note VARCHAR;
 
 CREATE TABLE IF NOT EXISTS cleaning_log (
     table_name      VARCHAR,

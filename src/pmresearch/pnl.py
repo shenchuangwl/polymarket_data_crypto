@@ -485,20 +485,51 @@ def maps_from_markets(markets: pd.DataFrame | None, tokens: pd.DataFrame | None)
     return cond_tokens, winners
 
 
+def history_scope(stats: dict | None, history: dict | None, slack_s: int = 86400) -> tuple[bool, str]:
+    """Can a ledger built from this fetched history be compared with the API's all-time user-stats?
+
+    Only when the fetch was not cut by a page cap and its covered range starts no later than the wallet's
+    join_date (+ slack). `history`: {"covered_from": unix s | None, "truncated": bool, "endpoint": str}."""
+    def day(t):
+        return pd.to_datetime(int(t), unit="s").strftime("%Y-%m-%d")
+    if not history:
+        return False, "fetch history unknown (no windowed run recorded)"
+    ep = history.get("endpoint", "history")
+    if history.get("truncated"):
+        return False, f"{ep} fetch cut by the page cap: the oldest history is missing"
+    cf = history.get("covered_from")
+    if cf is None or (isinstance(cf, float) and np.isnan(cf)):
+        return False, f"{ep}: no covered range recorded"
+    join = (stats or {}).get("join_date")
+    if join is None or (isinstance(join, float) and np.isnan(join)):
+        return False, "join_date unknown: cannot tell whether the history is complete"
+    if int(cf) > int(join) + slack_s:
+        return False, f"{ep} fetched from {day(cf)}, wallet joined {day(join)}: all-time API values cover more"
+    return True, f"{ep} fetched from {day(cf)}, wallet joined {day(join)}"
+
+
 def reconcile(summary: pd.DataFrame, positions: pd.DataFrame | None = None, user_stats: dict | None = None,
-              method: str = "fifo", tol_usd: float = 5.0, tol_pct: float = 0.02) -> pd.DataFrame:
+              method: str = "fifo", tol_usd: float = 5.0, tol_pct: float = 0.02,
+              history: dict | None = None) -> pd.DataFrame:
     """Compare computed PnL with API-reported numbers. Field semantics on the API side are documented only
-    by name in official code, so differences are reported, never 'corrected'."""
+    by name in official code, so differences are reported, never 'corrected'.
+
+    Every row says whether the comparison is meaningful (`comparable`, `scope_note`): user-stats values are
+    all-time, so they are comparable only when `history[wallet]` shows a complete fetch back to the join date
+    (history_scope); positions-based values describe currently listed positions only and are never comparable
+    with all-time totals. Rows that are not comparable are still reported, for disclosure."""
     rows = []
     now = pd.Timestamp.now(tz="UTC").tz_localize(None)
+    history = history or {}
 
-    def add(wallet, cf, cv, af, av):
+    def add(wallet, cf, cv, af, av, comparable=True, note=""):
         if av is None or (isinstance(av, float) and np.isnan(av)):
             return
         diff = cv - av
         ok = abs(diff) <= max(tol_usd, tol_pct * max(abs(av), abs(cv)))
         rows.append({"wallet": wallet, "computed_field": cf, "computed_value": cv, "api_field": af,
-                     "api_value": av, "diff": diff, "within_tolerance": bool(ok), "computed_at_utc": now})
+                     "api_value": av, "diff": diff, "within_tolerance": bool(ok), "computed_at_utc": now,
+                     "comparable": bool(comparable), "scope_note": note})
 
     for r in summary.to_dict("records"):
         w = r["wallet"]
@@ -506,26 +537,31 @@ def reconcile(summary: pd.DataFrame, positions: pd.DataFrame | None = None, user
         if positions is not None and not positions.empty:
             p = positions[positions["wallet"] == w]
             if not p.empty and p["total_pnl"].notna().any():
-                add(w, f"realized+unrealized_{method}", comp_pos, "positions.sum(total_pnl)", float(p["total_pnl"].sum()))
+                add(w, f"realized+unrealized_{method}", comp_pos, "positions.sum(total_pnl)", float(p["total_pnl"].sum()),
+                    False, "positions lists current positions only; computed value is all history fetched")
         stats = (user_stats or {}).get(w) if user_stats else None
         if stats:
             atp = stats.get("all_time_pnl") or {}
+            scope = history_scope(stats, history.get(w))            # user-stats values are all-time
             # all_time_pnl.realized_pnl is net of fees (realized_pnl = trade_pnl + fees_paid; fees_paid < 0)
             add(w, f"realized_net_{method}", r[f"realized_{method}"] - r.get("fees", 0.0), "user_stats.realized_pnl",
-                atp.get("realized_pnl"))
-            add(w, f"unrealized_{method}", r[f"unrealized_{method}"], "user_stats.unrealized_pnl", atp.get("unrealized_pnl"))
-            add(w, "income", r["income"], "user_stats.wallet_income", atp.get("wallet_income"))
-            add(w, f"total_pnl_{method}", r[f"total_pnl_{method}"], "user_stats.economic_pnl", atp.get("economic_pnl"))
+                atp.get("realized_pnl"), *scope)
+            add(w, f"unrealized_{method}", r[f"unrealized_{method}"], "user_stats.unrealized_pnl",
+                atp.get("unrealized_pnl"), *scope)
+            add(w, "income", r["income"], "user_stats.wallet_income", atp.get("wallet_income"), *scope)
+            add(w, f"total_pnl_{method}", r[f"total_pnl_{method}"], "user_stats.economic_pnl", atp.get("economic_pnl"),
+                *scope)
             # fee fields of the official UserPnlPoint model (py-sdk models/data/portfolio.py): compared, never netted
             # the API reports fees paid as negative amounts; the ledger keeps them positive
             if atp.get("fees_paid") is not None:
-                add(w, "fees", r.get("fees", 0.0), "-user_stats.fees_paid", -_num(atp.get("fees_paid"), np.nan))
+                add(w, "fees", r.get("fees", 0.0), "-user_stats.fees_paid", -_num(atp.get("fees_paid"), np.nan), *scope)
             elif atp.get("fees") is not None:
-                add(w, "fees", r.get("fees", 0.0), "-user_stats.fees", -_num(atp.get("fees"), np.nan))
+                add(w, "fees", r.get("fees", 0.0), "-user_stats.fees", -_num(atp.get("fees"), np.nan), *scope)
         if positions is not None and not positions.empty and "entry_fees_usdc" in positions:
             p = positions[positions["wallet"] == w]
             if not p.empty and p["entry_fees_usdc"].notna().any():
                 # disclosure only (entry fees of currently listed positions), so a lower API value is expected
                 add(w, "fees", r.get("fees", 0.0), "positions.sum(entry_fees_usdc)",
-                    float(p["entry_fees_usdc"].fillna(0).sum()))
+                    float(p["entry_fees_usdc"].fillna(0).sum()), False,
+                    "entry fees of currently listed positions only (disclosure)")
     return pd.DataFrame(rows)
