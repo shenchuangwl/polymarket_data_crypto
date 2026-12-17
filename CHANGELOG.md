@@ -9,6 +9,30 @@
 - `dq` 在真实数据上崩溃：DuckDB 的可空整数列返回 `pd.NA`，原先用 `x == x` 判断缺失值会抛 `TypeError: boolean value of NA is ambiguous`。`dq`、`pnl` 与 CLI 中同类判断统一改用 `pd.notna`。
 - `dq` 结果写 Parquet 失败：截断检查把运行状态字符串（如 `run_capped`）写进 `value`/`threshold` 列，与数值混在一起。现在这两列只要含非数值就整列按文本写出。
 
+## [0.2.0] - 2026-12-17
+
+### 变更
+- **`markets` 按结束时间窗口抓取**：Gamma 的 keyset 列表按 id 升序返回，原先带翻页上限时只能拿到最早的事件。现在按
+  `end_date_min` / `end_date_max` 窗口抓取，每个 UTC 日一段，每段读完所有页；已结束市场默认最近 30 天
+  （`markets.closed_backfill_days`），未结束市场取现在前 24 小时到后 48 小时内结束的。已过去两天以上的分段抓完即跳过，
+  较新的分段每小时最多重抓一次。`run-phase 1` 不再加翻页上限（`phases.markets_max_pages: null`）。
+- `events_keyset` 每页改为 100 个事件。
+- `price-history` / `holders` 的 `--from-markets N` 只取最近 48 小时内结束、已开始的 up/down 市场，按结束时间从新到旧；
+  加 `--any-market` 可包含其他 Crypto 市场。
+
+### 新增
+- `markets` 的 `--end-date-min`、`--end-date-max`（日期、`now`，或 `now-7d`、`now+48h` 这类偏移）、`--slice-hours`，
+  以及保留旧行为的 `--unbounded`。
+- 周期优先取事件 series 的 `recurrence`（映射表 `crypto_filter.series_recurrence`，取值尚未对照真实数据核实），
+  取不到时再按标题和 slug 判断。`markets` 表新增 `series_slug`、`series_recurrence`、`cadence_source` 三列，
+  旧数据库打开时自动加列。
+
+### 修正
+- `--refresh` 的已结束市场水位线只看结束时间不晚于现在的市场。原先结束日期在 2028 年、但已提前关闭的市场会把水位线
+  推到 2027-12-30，之后每天都抓不到新结束的市场。
+- 「Bitcoin above … on December 16, 8PM ET」这类按小时的价格目标市场原先被标成 daily，现在标为 1h。
+- 每页抓到的市场立即入库，中途中断后续跑不会漏掉已记为完成的页。
+
 ## [0.1.0] - 2026-12-17
 
 首个版本：Polymarket Crypto 板块只读研究工具包 `pmresearch`。不下单、不签名、不需要私钥。

@@ -78,9 +78,9 @@ apis:
         items_field: events
         next_cursor_field: next_cursor
         page_size_param: limit
-        page_size: 50
+        page_size: 100
         verified: true
-        source: "py-sdk _internal/actions/gamma.py list_events_spec"
+        source: "py-sdk _internal/actions/gamma.py list_events_spec; limit=100 used in a live run (2026-12-17)"
       markets_offset:
         path: /markets
         rate_group: gamma
@@ -295,12 +295,29 @@ crypto_filter:
     SOL: [solana, sol]
     XRP: [xrp]
   updown_keywords: ["up or down", "up/down", "updown"]
-  cadence_patterns:                  # regex on slug/title -> cadence label (minutes)
+  # Cadence: the event's series recurrence wins when it is listed here; otherwise the text patterns below decide.
+  # Recurrence values are NOT verified against live payloads: unknown values fall back to the text patterns and are
+  # kept in markets.series_recurrence (check with: SELECT series_recurrence, cadence, COUNT(*) FROM markets GROUP BY 1, 2).
+  series_recurrence: {"5m": "5m", "5min": "5m", "15m": "15m", "15min": "15m", "1h": "1h", "hourly": "1h",
+                      "4h": "4h", "daily": "daily", "1d": "daily", "weekly": "weekly", "monthly": "monthly"}
+  cadence_minutes: {weekly: 10080, monthly: 43200}
+  cadence_patterns:                  # regex on question/slug/title -> cadence label (minutes); first match wins
     "5m":    {regex: "(\\b|-)5m(\\b|-)|5 ?min", minutes: 5}
     "15m":   {regex: "(\\b|-)15m(\\b|-)|15 ?min", minutes: 15}
     "1h":    {regex: "(\\b|-)1h(\\b|-)|hourly|1 ?hour", minutes: 60}
     "4h":    {regex: "(\\b|-)4h(\\b|-)|4 ?hour", minutes: 240}
+    # single time of day in ET ("... on December 16, 8PM ET", slug "...-8pm-et"): hourly price-target markets
+    "1h_et_time": {regex: "\\b\\d{1,2}(:\\d{2})? ?(am|pm)[ -]et\\b", minutes: 60, label: "1h"}
     "daily": {regex: "daily|on (january|february|march|april|may|june|july|august|september|october|november|december) \\d", minutes: 1440}
+
+# Gamma market listings are windowed by end date (see collectors/gamma.py window_jobs).
+markets:
+  closed_backfill_days: 30            # first run / no --end-date-min: closed markets that ended in the last N days
+  open_lookback_hours: 24             # open snapshot: end date from now - this ...
+  open_horizon_hours: 48              # ... to now + this
+  slice_hours: 24                     # one listing per UTC day (resumable; finished past days are skipped)
+  recent_lookback_hours: 48           # --from-markets (price-history, holders): markets ending in
+  recent_horizon_hours: 48            # [now - lookback, now + horizon], up/down only unless --any-market
 
 cleaning:
   dust_usd: 1.0
@@ -491,7 +508,7 @@ incremental:
 phases:
   sample_wallets: 5
   leaderboard_max_pages: 2
-  markets_max_pages: 5
+  markets_max_pages: null             # per end-date slice; null = read every page of each slice
   wallet_fetch_max_pages: 20
 
 # Scheduler (python -m pmresearch.scheduler --once|--loop). Daily data jobs use --refresh: snapshot endpoints

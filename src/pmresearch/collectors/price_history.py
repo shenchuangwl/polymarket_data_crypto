@@ -71,15 +71,29 @@ def fetch_price_history(cfg: Config, client: ApiClient, storage, token_id: str, 
     return out
 
 
-def recent_market_tokens(storage, n: int, now: pd.Timestamp | None = None) -> list[str]:
-    """Token ids of the n crypto markets that ended most recently (or are still open), newest first."""
+def recent_crypto_markets(storage, n: int, now: pd.Timestamp | None = None, updown_only: bool = True,
+                          lookback_hours: float = 48, horizon_hours: float = 48) -> pd.DataFrame:
+    """The n crypto markets with the latest end date inside [now - lookback, now + horizon] that have started,
+    newest end date first (condition_id, token_ids). updown_only keeps up/down markets only; the window keeps out
+    long-dated markets and stale listings that never traded."""
     now = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
     if now.tzinfo is not None:
         now = now.tz_convert("UTC").tz_localize(None)
-    q = ("SELECT token_ids FROM markets WHERE COALESCE(is_crypto, FALSE) AND token_ids IS NOT NULL "
-         "AND (start_date IS NULL OR start_date <= ?) ORDER BY end_date DESC NULLS LAST LIMIT ?")
+    lo = now - pd.Timedelta(hours=float(lookback_hours))
+    hi = now + pd.Timedelta(hours=float(horizon_hours))
+    q = ("SELECT condition_id, token_ids FROM markets WHERE COALESCE(is_crypto, FALSE) "
+         + ("AND COALESCE(is_updown, FALSE) " if updown_only else "")
+         + "AND (start_date IS NULL OR start_date <= ?) AND end_date BETWEEN ? AND ? "
+         "ORDER BY end_date DESC LIMIT ?")
+    return storage.df(q, [now.to_pydatetime(), lo.to_pydatetime(), hi.to_pydatetime(), int(n)])
+
+
+def recent_market_tokens(storage, n: int, now: pd.Timestamp | None = None, updown_only: bool = True,
+                         lookback_hours: float = 48, horizon_hours: float = 48) -> list[str]:
+    """Token ids of recent_crypto_markets (both outcomes of each market)."""
     import json
     out: list[str] = []
-    for t in storage.df(q, [now.to_pydatetime(), int(n)])["token_ids"]:
+    df = recent_crypto_markets(storage, n, now, updown_only, lookback_hours, horizon_hours)
+    for t in df["token_ids"]:
         out += [str(x) for x in (json.loads(t) if t else [])]
     return out
