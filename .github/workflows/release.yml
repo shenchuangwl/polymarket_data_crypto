@@ -1,0 +1,49 @@
+# Publishes a GitHub Release when a semantic-version tag is pushed, e.g.:
+#   python scripts/release.py prepare 0.2.0   (then review and commit)
+#   git tag -a v0.2.0 -m "v0.2.0" && git push origin v0.2.0
+# The release body is that version's CHANGELOG.md section; the wheel, sdist and SHA256SUMS.txt are attached.
+# Old releases are never edited or deleted by this workflow; if the release already exists the job fails.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt pytest build
+      - name: Check tag, versions and changelog
+        run: python scripts/release.py check "$GITHUB_REF_NAME"
+      - name: Offline tests
+        run: python -m pytest
+      - name: Build wheel and sdist
+        run: |
+          python -m build
+          cd dist && sha256sum * > SHA256SUMS.txt
+      - name: Release notes
+        run: python scripts/release.py notes "$GITHUB_REF_NAME" > release_notes.md
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if python scripts/release.py is-prerelease "$GITHUB_REF_NAME"; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$GITHUB_REF_NAME" \
+            --notes-file release_notes.md \
+            --verify-tag "${flags[@]}"

@@ -1,0 +1,25 @@
+# 更新日志
+
+格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
+每个版本按「新增 / 变更 / 修正 / 说明」分组；开发中的改动先写在「未发布」下，发布时用 `python scripts/release.py prepare <版本号>` 移到新版本。
+
+## [未发布]
+
+## [0.1.0] - 2026-12-17
+
+首个版本：Polymarket Crypto 板块只读研究工具包 `pmresearch`。不下单、不签名、不需要私钥。
+
+### 新增
+- **数据采集**：Gamma 市场、Data API v2（成交、活动、持仓、PnL、排行榜等，按游标翻页）、CLOB 盘口与价格历史、WebSocket 盘口录制、Binance K 线、Blockscout 与 Polygon RPC 链上日志。统一限速、重试、原始响应存档和断点续传。
+- **存储**：DuckDB + Parquet，单写入者；盘口先写分段 Parquet，再用 `merge-books` 合并。
+- **分析**：数据清洗、FIFO 与平均成本两种 PnL（手续费单列）、窗口指标、可解释评分（含 `legacy_v1` 预设）、16 类策略特征标签。
+- **回测**：事件驱动引擎，按生效日期取手续费和吃单延迟；内置结构套利（pair cost）和临近结算热门方（late favorite）两个策略。
+- **质量检查与报告**：`dq` 检查覆盖率、截断和数据新鲜度；`report` 生成报告。
+- **命令行**：`status`、`markets`、`leaderboard`、`wallets`、`fetch-wallet`、`pnl`、`metrics`、`score`、`features`、`record-books`、`merge-books`、`chain`、`klines`、`price-history`、`transfers`、`holders`、`user-pnl`、`biggest-winners`、`backtest`、`dq`、`report`、`run-phase`。
+- **部署**：`scripts/run_local.sh`、crontab 示例、systemd 定时器、Dockerfile 与 docker-compose。
+- **版本发布**：语义化版本标签、本更新日志、`scripts/release.py` 发布辅助脚本、GitHub Actions 的 CI 和 Release 工作流（推送 `v*` 标签后自动测试、构建 wheel 与 sdist 并发布）。
+
+### 说明
+- 单元测试全部用合成数据，还没有连真实接口跑过；第一次在本机运行前，请对照官方文档核对配置里 `verified: false` 的接口。
+- 日志和错误信息里会隐去 `.env` 中设置的 RPC 地址和各类 Key。
+- `.env`、`data/`、`logs/`、`reports/` 和 DuckDB 文件不进仓库。
