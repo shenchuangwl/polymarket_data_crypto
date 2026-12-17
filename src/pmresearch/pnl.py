@@ -538,6 +538,8 @@ def history_scope(stats: dict | None, history: dict | None, slack_s: int = 86400
     cf = history.get("covered_from")
     if cf is None or (isinstance(cf, float) and np.isnan(cf)):
         return False, f"{ep}: no covered range recorded"
+    if int(cf) <= 0:                       # fetched from the very start (since=all): complete whatever the join date
+        return True, f"{ep} fetched from the start"
     join = (stats or {}).get("join_date")
     if join is None or (isinstance(join, float) and np.isnan(join)):
         return False, "join_date unknown: cannot tell whether the history is complete"

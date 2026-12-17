@@ -279,6 +279,8 @@ def test_reconciliation_compares_all_time_values_only_with_complete_history():
     assert "page cap" in history_scope({"join_date": join_late}, hist(end - 180 * 86400, True))[1]
     assert not history_scope({"join_date": join_late}, None)[0]
     assert not history_scope({}, hist(end - 180 * 86400))[0]                                  # join unknown
+    assert history_scope({}, hist(0)) == (True, "/v2/activity fetched from the start")         # since=all: complete
+    assert not history_scope({}, hist(0, True))[0]                                            # ... unless capped
     summ = pd.DataFrame([{"wallet": w, "realized_fifo": 10.0, "settlement_unredeemed_fifo": 0.0, "unrealized_fifo": 0.0,
                           "income": 0.0, "total_pnl_fifo": 9.0, "fees": 1.0} for w in (W1, W2)])
     stats = {W1: {"join_date": join_late, "all_time_pnl": {"realized_pnl": 9.0, "fees_paid": -1.0}},
