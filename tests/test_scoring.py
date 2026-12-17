@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from pmresearch.scoring import hard_filter_reasons, score_wallets
+from pmresearch.scoring import hard_filter_reasons, score_wallets, verification_status
 
 
 def _metrics():
@@ -48,3 +48,23 @@ def test_legacy_v1_reproduces_notes_formula(cfg):
     s = scores.set_index("wallet").loc["0xgood1", "score"]
     # (0.8/0.8)*30 + 0.8*25 + 0.5*15 + 0.5*15 + 0.4*15
     assert s == pytest.approx(30 + 20 + 7.5 + 7.5 + 6.0)
+
+
+def test_unverifiable_pnl_fails_the_hard_filters(cfg):
+    """A page-capped fetch or a history short of the join date can show profits that are not there."""
+    recon = pd.DataFrame([
+        {"wallet": "0xgood1", "api_field": "user_stats.realized_pnl", "comparable": True, "scope_note": "ok"},
+        {"wallet": "0xgood1", "api_field": "positions.sum(total_pnl)", "comparable": False, "scope_note": "pos"},
+        {"wallet": "0xgood2", "api_field": "user_stats.realized_pnl", "comparable": False,
+         "scope_note": "/v2/activity fetch cut by the page cap: the oldest history is missing; user-stats as of x"},
+        {"wallet": "0xfew", "api_field": "positions.sum(total_pnl)", "comparable": False, "scope_note": "pos"}])
+    ver = verification_status(recon)
+    assert ver["0xgood1"] == (True, "") and not ver["0xgood2"][0] and "page cap" in ver["0xgood2"][1]
+    assert "as of" not in ver["0xgood2"][1] and "0xfew" not in ver                # only user-stats rows count
+    cfg2 = cfg.with_overrides({"screening.require_verifiable_pnl": True})
+    s = score_wallets(_metrics(), cfg2, verification=ver)[0].set_index("wallet")
+    assert s.loc["0xgood1", "passed_filters"] and not s.loc["0xgood2", "passed_filters"]
+    assert "PnL not verifiable" in s.loc["0xgood2", "filter_reasons"]
+    assert "no user-stats reconciliation" in s.loc["0xoutlier", "filter_reasons"]
+    unchecked = score_wallets(_metrics(), cfg2)[0].set_index("wallet")             # no verification given
+    assert unchecked.loc["0xgood2", "passed_filters"]

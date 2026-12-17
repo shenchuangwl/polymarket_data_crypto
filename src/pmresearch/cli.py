@@ -263,13 +263,19 @@ def cmd_fetch_wallet(ctx: Ctx) -> int:
     return EXIT_OK
 
 
-def _load_user_stats(ctx: Ctx) -> dict:
+def _load_user_stats(ctx: Ctx, near: dict | None = None) -> dict:
+    """Per wallet, the stored user-stats snapshot computed closest to near[wallet] (e.g. the positions snapshot that
+    marks its open holdings), else the latest one (pnl.nearest_user_stats)."""
+    from pmresearch.pnl import nearest_user_stats
     views = ctx.storage.refresh_views()
     if "v_user_stats" not in views:
         return {}
     df = ctx.storage.df("SELECT wallet, stats_json, fetched_at_utc FROM v_user_stats")
-    df = df.sort_values("fetched_at_utc").groupby("wallet").tail(1)
-    return {r["wallet"]: json.loads(r["stats_json"]) for r in df.to_dict("records")}
+    out = {}
+    for w, g in df.groupby("wallet"):
+        cands = [(r["fetched_at_utc"], json.loads(r["stats_json"])) for r in g.to_dict("records")]
+        out[w] = nearest_user_stats(cands, (near or {}).get(w))
+    return out
 
 
 def _wallet_filter(ctx: Ctx) -> tuple[str, list]:
@@ -332,7 +338,10 @@ def cmd_pnl(ctx: Ctx) -> int:
         ctx.storage.replace_where("pnl_ledger", res.ledger, f"wallet IN ({ph})", wallets)
     pcfg = ctx.cfg.get("pnl", {}) or {}
     from pmresearch.dq import fetched_history
-    rec = reconcile(res.summary, pos, _load_user_stats(ctx), pcfg.get("method", "fifo"),
+    # API figures as close as possible to the moment of the positions snapshot whose prices mark open holdings
+    near = (pos.groupby(pos["wallet"].str.lower())["snapshot_at_utc"].max().to_dict()
+            if not pos.empty and "snapshot_at_utc" in pos else {})
+    rec = reconcile(res.summary, pos, _load_user_stats(ctx, near), pcfg.get("method", "fifo"),
                     float(pcfg.get("reconciliation_tolerance_usd", 5.0)),
                     float(pcfg.get("reconciliation_tolerance_pct", 0.02)),
                     history=fetched_history(ctx.storage.table("fetch_log")))
@@ -372,12 +381,13 @@ def _latest_metrics(ctx: Ctx) -> pd.DataFrame:
 
 
 def cmd_score(ctx: Ctx) -> int:
-    from pmresearch.scoring import score_wallets
+    from pmresearch.scoring import score_wallets, verification_status
     m = _latest_metrics(ctx)
     if m.empty:
         print("no wallet_metrics; run `metrics` first")
         return EXIT_OK
-    scores, comps = score_wallets(m, ctx.cfg, ctx.args.preset)
+    scores, comps = score_wallets(m, ctx.cfg, ctx.args.preset,
+                                  verification_status(ctx.storage.table("pnl_reconciliation")))
     ctx.storage.insert("wallet_scores", scores, mode="replace")
     ctx.storage.insert("wallet_score_components", comps, mode="append")
     s = scores[scores["window_name"] == ctx.args.window] if ctx.args.window else scores
@@ -616,6 +626,9 @@ def _backtest_data(ctx: Ctx):
     if a.asset:
         q += " AND crypto_asset = ?"
         params.append(a.asset.upper())
+    if not getattr(a, "any_market", False):
+        # markets --from-wallets also stores the non-Crypto markets wallets traded; they are not this study's universe
+        q += " AND COALESCE(is_crypto, FALSE)"
     markets = ctx.storage.df(q, params)  # survivorship guard: no filter on resolution / outcome
     tokens = ctx.storage.table("tokens")
     snap = ctx.storage.table("orderbook_snapshots") if a.source in ("auto", "books") else None
@@ -892,6 +905,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--start", default=None)
     s.add_argument("--end", default=None)
     s.add_argument("--asset", default=None, help="BTC / ETH / SOL / XRP")
+    s.add_argument("--any-market", action="store_true",
+                   help="include non-Crypto markets (stored by markets --from-wallets); default: Crypto only")
     s.add_argument("--out", default=None)
     s.set_defaults(func=cmd_backtest, network=False)
 

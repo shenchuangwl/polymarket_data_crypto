@@ -87,6 +87,47 @@ def test_reconcile_within_and_outside_tolerance():
             activity(W1, "TRADE", T0_UNIX + 30, CID, UP, "SELL", size=10, usdc=7.0, price=0.7)]
     s = _run(rows).summary
     stats = {W1: {"all_time_pnl": {"realized_pnl": 3.1, "unrealized_pnl": 0.0, "economic_pnl": 50.0}}}
-    rec = reconcile(s, None, stats, "fifo", tol_usd=1.0, tol_pct=0.0).set_index("api_field")
-    assert bool(rec.loc["user_stats.realized_pnl", "within_tolerance"]) is True
-    assert bool(rec.loc["user_stats.economic_pnl", "within_tolerance"]) is False
+    rec = reconcile(s, None, stats, "fifo", tol_usd=1.0, tol_pct=0.0).set_index("computed_field")
+    assert rec.loc["realized_net+unredeemed_fifo", "api_field"] == "user_stats.realized_pnl"
+    assert bool(rec.loc["realized_net+unredeemed_fifo", "within_tolerance"]) is True
+    assert rec.loc["total_pnl_fifo", "api_field"] == "user_stats.economic_pnl"
+    assert bool(rec.loc["total_pnl_fifo", "within_tolerance"]) is False
+
+
+def test_fees_on_open_positions_and_api_convention_row():
+    """The API counts an open position's entry fees only when it closes; the ledger books fees when paid. The fees
+    of positions still open are kept apart so the total can be compared on the API's convention too."""
+    other = "0x" + "c2" * 32
+    rows = [activity(W1, "TRADE", T0_UNIX, CID, UP, "BUY", size=10, usdc=4.2, price=0.4),          # fee 0.2, held
+            {**activity(W1, "TRADE", T0_UNIX + 5, other, "o-up", "BUY", size=10, usdc=5.3, price=0.5),
+             "tx_hash": "0xb2"},                                                                      # fee 0.3 ...
+            {**activity(W1, "TRADE", T0_UNIX + 9, other, "o-up", "SELL", size=10, usdc=6.0, price=0.6),
+             "tx_hash": "0xs2"}]                                                                      # ... closed
+    s = run_ledger(build_events(pd.DataFrame(rows)), {CID: [UP, DOWN], other: ["o-up", "o-down"]}, {},
+                   {UP: 0.5}).summary.iloc[0]
+    assert abs(s["fees"] - 0.5) < 1e-9 and abs(s["fees_open_positions"] - 0.2) < 1e-9
+    total = s["total_pnl_fifo"]                                     # 1.0 (closed) + 1.0 (open, marked) - 0.5 fees
+    assert abs(total - 1.5) < 1e-9
+    stats = {W1: {"all_time_pnl": {"economic_pnl": 1.7}}}           # API: open fee 0.2 not booked yet
+    rec = reconcile(s.to_frame().T, None, stats, "fifo", tol_usd=0.01, tol_pct=0.0).set_index("computed_field")
+    assert not rec.loc["total_pnl_fifo", "within_tolerance"]
+    assert rec.loc["total_pnl_fifo+open_position_fees", "within_tolerance"]
+    # partly sold: only the fee share of the shares still held counts as an open-position fee
+    part = rows[:1] + [{**activity(W1, "TRADE", T0_UNIX + 20, CID, UP, "SELL", size=7.5, usdc=4.5, price=0.6),
+                        "tx_hash": "0xs1"}]
+    s2 = run_ledger(build_events(pd.DataFrame(part)), COND_TOKENS, {}, {UP: 0.5}).summary.iloc[0]
+    assert abs(s2["fees_open_positions"] - 0.05) < 1e-9                     # 0.2 * 2.5 / 10
+
+
+def test_nearest_user_stats_uses_the_api_computation_time():
+    from pmresearch.pnl import nearest_user_stats
+    t = lambda s: pd.Timestamp(s)                                        # noqa: E731
+    snaps = [(t("2026-12-17 10:57"), {"all_time_pnl": {"timestamp": int(t("2026-12-17 10:10").timestamp()), "v": 1}}),
+             (t("2026-12-17 12:11"), {"all_time_pnl": {"timestamp": int(t("2026-12-17 11:10").timestamp()), "v": 2}}),
+             (t("2026-12-17 12:26"), {"all_time_pnl": {"timestamp": int(t("2026-12-17 12:10").timestamp()), "v": 3}})]
+    # positions taken 10:57: the 11:10 computation (fetched 12:11) is nearer than the 10:10 one fetched at 10:57
+    assert nearest_user_stats(snaps, t("2026-12-17 10:57"))["all_time_pnl"]["v"] == 2
+    assert nearest_user_stats(snaps, None)["all_time_pnl"]["v"] == 3                     # no target: latest
+    assert nearest_user_stats(snaps, t("2026-12-17 10:57"))["_as_of"].startswith("2026-12-17 11:10")
+    assert nearest_user_stats([(t("2026-12-17 09:00"), {"x": 1})], t("2026-12-17 10:00"))["x"] == 1   # no api time
+    assert nearest_user_stats([], None) is None

@@ -110,3 +110,22 @@ def test_source_contains_no_trading_or_signing_code():
     hits = [f"{p.name}:{i}" for p in src.rglob("*.py") for i, line in enumerate(p.read_text().splitlines(), 1)
             if bad.search(line)]
     assert hits == []
+
+
+def test_backtest_reads_crypto_markets_only(cfg):
+    """markets --from-wallets stores the non-Crypto markets wallets traded; the backtest universe stays Crypto."""
+    from types import SimpleNamespace
+    from pmresearch.cli import _backtest_data
+    from pmresearch.storage import Storage
+    st = Storage(cfg)
+    mk = pd.DataFrame([updown_market("c1", T0, winner=0), {**updown_market("x1", T0, winner=1), "is_crypto": False,
+                                                           "crypto_asset": None, "question": "Will X win?"}])
+    st.insert("markets", mk)
+    st.insert("tokens", tokens_for(mk))
+    st.insert("orderbook_snapshots", pd.DataFrame(pair_books("c1", T0, 300)))
+    args = dict(start=None, end=None, asset=None, source="auto", with_tape=False)
+    ctx = SimpleNamespace(cfg=cfg, storage=st, args=SimpleNamespace(**args, any_market=False))
+    assert set(_backtest_data(ctx).markets) == {"c1"}
+    ctx.args = SimpleNamespace(**args, any_market=True)
+    assert set(_backtest_data(ctx).markets) == {"c1", "x1"}
+    st.close()

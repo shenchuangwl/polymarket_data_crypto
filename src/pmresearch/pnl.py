@@ -333,6 +333,8 @@ def run_ledger(events: pd.DataFrame, cond_tokens: dict | None = None, winners: d
     for wallet, ev in events.groupby("wallet", sort=False):
         books: dict[str, TokenBook] = defaultdict(TokenBook)
         tok_cond: dict[str, str] = {}
+        fees_by_token: dict[str, float] = defaultdict(float)
+        acquired_by_token: dict[str, float] = defaultdict(float)
         s = defaultdict(float)
         anomalies = 0
         for e in ev.to_dict("records"):
@@ -346,6 +348,7 @@ def run_ledger(events: pd.DataFrame, cond_tokens: dict | None = None, winners: d
             if kind == "TRADE_BUY":
                 if qty > EPS:
                     books[tok].add(qty, usdc / qty, ts)
+                    acquired_by_token[tok] += qty
                 rec.update(qty_delta=qty, cash_flow_usdc=-usdc)
             elif kind == "TRADE_SELL":
                 matched, fc, ac, pieces = books[tok].remove(qty, ts)
@@ -364,6 +367,7 @@ def run_ledger(events: pd.DataFrame, cond_tokens: dict | None = None, winners: d
                 for t in toks:
                     books[t].add(qty, (usdc / qty) / len(toks) if qty > EPS else 0.0, ts)
                     tok_cond[t] = cid
+                    acquired_by_token[t] += qty
                 rec.update(qty_delta=qty, cash_flow_usdc=-usdc, note=f"split into {len(toks)} outcomes")
             elif kind == "MERGE":
                 toks = _tokens_for(cid, None, None, cond_tokens)
@@ -400,6 +404,8 @@ def run_ledger(events: pd.DataFrame, cond_tokens: dict | None = None, winners: d
             elif kind == "FEE":
                 rec.update(cash_flow_usdc=-usdc, note=str(e.get("subtype") or "FEE"))
                 s["fees"] += usdc
+                if e.get("token_id"):
+                    fees_by_token[str(e["token_id"])] += usdc
                 src = str(e.get("subtype") or "FEE:api").split(":", 1)[-1]
                 s["fees_chain" if src.startswith("chain") else "fees_api"] += usdc
             else:
@@ -441,6 +447,10 @@ def run_ledger(events: pd.DataFrame, cond_tokens: dict | None = None, winners: d
                     val_for_pnl = val
                 s["unrealized_fifo"] += (val_for_pnl - fifo_cost) if mark is not None else 0.0
                 s["unrealized_avg"] += (val_for_pnl - avg_cost) if mark is not None else 0.0
+                # fees paid on positions still open, in proportion to the acquired shares still held (a partly sold
+                # position has realized the rest; dust left by rounding carries next to nothing)
+                acq = acquired_by_token.get(t, 0.0)
+                s["fees_open_positions"] += fees_by_token.get(t, 0.0) * (min(1.0, q / acq) if acq > EPS else 1.0)
                 status = "open"
             holdings_value += 0.0 if np.isnan(val) else val
             open_rows.append({"wallet": wallet, "token_id": t, "condition_id": tok_cond.get(t), "qty": q,
@@ -483,6 +493,34 @@ def maps_from_markets(markets: pd.DataFrame | None, tokens: pd.DataFrame | None)
         for r in tokens.dropna(subset=["is_winner"]).to_dict("records"):
             winners[str(r["token_id"])] = bool(r["is_winner"])
     return cond_tokens, winners
+
+
+def nearest_user_stats(candidates: list[tuple[pd.Timestamp, dict]], target: pd.Timestamp | None) -> dict | None:
+    """From (fetched_at_utc, stats) snapshots of one wallet, the one computed closest to `target` (the positions
+    snapshot whose prices mark the open holdings); the latest when there is no target. The API's own computation
+    time (all_time_pnl.timestamp, unix s; it recomputes hourly) is used when present, else the fetch time. The
+    returned dict carries that time as `_as_of`."""
+    if not candidates:
+        return None
+
+    def as_of(fetched, stats):
+        ts = ((stats or {}).get("all_time_pnl") or {}).get("timestamp")
+        try:
+            return pd.to_datetime(int(ts), unit="s") if ts is not None else pd.Timestamp(fetched)
+        except (TypeError, ValueError):
+            return pd.Timestamp(fetched)
+
+    def naive(t):
+        t = pd.Timestamp(t)
+        return t.tz_convert(None) if t.tzinfo else t
+
+    timed = [(naive(as_of(f, s)), s) for f, s in candidates]
+    if target is None or pd.isna(target):
+        t, best = max(timed, key=lambda x: x[0])
+    else:
+        target = naive(target)
+        t, best = min(timed, key=lambda x: abs(x[0] - target))
+    return {**best, "_as_of": str(t)}
 
 
 def history_scope(stats: dict | None, history: dict | None, slack_s: int = 86400) -> tuple[bool, str]:
@@ -542,7 +580,8 @@ def reconcile(summary: pd.DataFrame, positions: pd.DataFrame | None = None, user
         stats = (user_stats or {}).get(w) if user_stats else None
         if stats:
             atp = stats.get("all_time_pnl") or {}
-            scope = history_scope(stats, history.get(w))            # user-stats values are all-time
+            ok_scope, note = history_scope(stats, history.get(w))    # user-stats values are all-time
+            scope = (ok_scope, note + (f"; user-stats as of {stats['_as_of']}" if stats.get("_as_of") else ""))
             # all_time_pnl.realized_pnl is net of fees (realized_pnl = trade_pnl + fees_paid; fees_paid < 0) and counts
             # resolved positions that were not redeemed yet: its unrealized_pnl leaves them out (checked 2026-12-17 on a
             # wallet with 166 resolved, unredeemed losing tokens: local unrealized without them matched within 0.5%)
@@ -554,6 +593,12 @@ def reconcile(summary: pd.DataFrame, positions: pd.DataFrame | None = None, user
             add(w, "income", r["income"], "user_stats.wallet_income", atp.get("wallet_income"), *scope)
             add(w, f"total_pnl_{method}", r[f"total_pnl_{method}"], "user_stats.economic_pnl", atp.get("economic_pnl"),
                 *scope)
+            # The API books the entry fees of still-open positions only when they close (an open position's PnL is
+            # value - entry cost without fees; checked 2026-12-17: per open market, local - API = the fees paid),
+            # while the ledger books fees when paid. Same total on the API's convention:
+            add(w, f"total_pnl_{method}+open_position_fees",
+                r[f"total_pnl_{method}"] + r.get("fees_open_positions", 0.0), "user_stats.economic_pnl",
+                atp.get("economic_pnl"), *scope)
             # fee fields of the official UserPnlPoint model (py-sdk models/data/portfolio.py): compared, never netted
             # the API reports fees paid as negative amounts; the ledger keeps them positive
             if atp.get("fees_paid") is not None:

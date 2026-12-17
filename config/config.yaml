@@ -363,6 +363,9 @@ screening:                           # hard filters, applied before scoring
   max_drawdown_frac: 0.5             # max_drawdown / capital_deployed
   max_roi: 100.0                     # ROI > 10,000% treated as outlier (from user's notes)
   require_clean: true
+  # only wallets whose PnL could be reconciled with the API (fetch not page-capped, history back to the join date):
+  # a truncated history books sells without their buys and can show profits that are not there
+  require_verifiable_pnl: true
 
 scoring:
   preset: default

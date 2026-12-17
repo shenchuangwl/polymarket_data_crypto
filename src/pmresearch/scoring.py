@@ -75,9 +75,32 @@ def _normalize(series: pd.Series, spec: dict) -> pd.Series:
     return out
 
 
-def score_wallets(metrics: pd.DataFrame, cfg: Config, preset: str | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+def verification_status(recon: pd.DataFrame | None) -> dict[str, tuple[bool, str]]:
+    """Per wallet: can its computed PnL be checked against the API at all? True when at least one user-stats
+    reconciliation row is comparable (fetch not cut by a page cap, history back to the join date: see
+    pnl.history_scope); otherwise False with the reason. Wallets without user-stats rows are absent."""
+    out: dict[str, tuple[bool, str]] = {}
+    if recon is None or recon.empty or "comparable" not in recon:
+        return out
+    us = recon[recon["api_field"].astype(str).str.contains("user_stats", na=False)]
+    for w, g in us.groupby(us["wallet"].astype(str).str.lower()):
+        comp = g["comparable"].fillna(False).astype(bool)
+        if comp.any():
+            out[w] = (True, "")
+        else:
+            notes = sorted({str(n).split("; user-stats as of")[0] for n in g["scope_note"].dropna() if n})
+            out[w] = (False, "; ".join(notes) or "reconciliation not comparable")
+    return out
+
+
+def score_wallets(metrics: pd.DataFrame, cfg: Config, preset: str | None = None,
+                  verification: dict[str, tuple[bool, str]] | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Returns (scores_df, components_df). Wallets failing hard filters get score NaN and passed_filters False
-    (their components are still computed for transparency, normalised within the passing cohort only)."""
+    (their components are still computed for transparency, normalised within the passing cohort only).
+
+    verification (verification_status): with screening.require_verifiable_pnl, a wallet passes only when its PnL
+    could be reconciled against the API: a page-capped fetch, or a history that does not reach the join date, books
+    sells without their buys and can show profits that are not there. Not checked when verification is None."""
     preset = preset or cfg.get("scoring.preset", "default")
     pcfg = cfg.get(f"scoring.presets.{preset}")
     if pcfg is None:
@@ -89,6 +112,11 @@ def score_wallets(metrics: pd.DataFrame, cfg: Config, preset: str | None = None)
     for win, grp in metrics.groupby("window_name", sort=False):
         grp = grp.copy()
         grp["_reasons"] = [hard_filter_reasons(r, screening) for r in grp.to_dict("records")]
+        if verification is not None and screening.get("require_verifiable_pnl", False):
+            for i, w in zip(grp.index, grp["wallet"].astype(str).str.lower()):
+                ok, why = verification.get(w, (False, "no user-stats reconciliation (run fetch-wallet, then pnl)"))
+                if not ok:
+                    grp.at[i, "_reasons"] = grp.at[i, "_reasons"] + [f"PnL not verifiable: {why}"]
         grp["_pass"] = grp["_reasons"].map(len) == 0
         cohort = grp[grp["_pass"]] if grp["_pass"].any() else grp
         norms = {}

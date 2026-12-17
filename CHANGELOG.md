@@ -14,6 +14,16 @@
   让 PnL 知道它们的结算结果（按结束日期抓取的 Crypto 目录只有近期市场）。实测 Gamma 只认重复的 `condition_ids` 参数、
   且默认只返回未结束市场，所以每个市场单独请求，先 `closed=true`，找不到再查未结束的；请求按条记入 `fetch_log`，可续跑。
   非 Crypto 市场以 `is_crypto = false` 入库，不影响 Crypto 水位线和 `--from-markets` 选择。
+- 评分硬过滤 `screening.require_verifiable_pnl`（默认开启）：只有盈亏能与 API 对账的钱包（抓取未被页数上限截断、历史已
+  覆盖到加入日期）才能通过；否则 `filter_reasons` 写明原因。截断的历史会把找不到买入的卖出整笔算成利润。
+- 对账新增一行 `total_pnl_*+open_position_fees` 对 `economic_pnl`：API 对未平仓持仓的入场手续费要等平仓才计入，账本则在
+  支付时计入；这一行按 API 的口径比较。未平仓手续费按仍持有的份额比例计算（已部分卖出的只计剩余部分，舍入留下的零头几乎不计）。
+- `backtest --any-market`：默认只回测 Crypto 市场。`markets --from-wallets` 会存入钱包交易过的非 Crypto 市场，此前会混入
+  回测的市场范围和幸存者偏差统计。
+
+### 变更
+- 对账选用与该钱包持仓快照时间最接近的一次 user-stats（按 API 自己的计算时间 `all_time_pnl.timestamp`，它每小时更新），
+  不再总用最新的一次；所用快照时间写在 `scope_note` 里。
 
 ### 修正
 - `dq` 在真实数据上崩溃：DuckDB 的可空整数列返回 `pd.NA`，原先用 `x == x` 判断缺失值会抛 `TypeError: boolean value of NA is ambiguous`。`dq`、`pnl` 与 CLI 中同类判断统一改用 `pd.notna`。
