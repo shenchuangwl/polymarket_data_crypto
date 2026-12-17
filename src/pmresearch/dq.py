@@ -242,7 +242,7 @@ def wallet_coverage(trades: pd.DataFrame, fetch_log: pd.DataFrame, wallets: list
             st = window_start(win, as_of.to_pydatetime())
             per_ep, truncated, tops, starts = {}, False, [], []
             for ep, g in wr.groupby("endpoint"):
-                ivs = [(a, b) for a, b in zip(g["covered_from"], g["covered_to"]) if a == a and b == b and b is not None]
+                ivs = [(a, b) for a, b in zip(g["covered_from"], g["covered_to"]) if pd.notna(a) and pd.notna(b)]
                 top = max((int(b) for _, b in ivs), default=None)
                 end = min(as_of_unix, top) if top is not None else as_of_unix
                 if st is None:   # 'all': known only if a run started at the beginning of time and is complete
@@ -356,6 +356,12 @@ def latest_values(storage, spec: dict) -> dict:
 def summarize(rows: list[dict]) -> pd.DataFrame:
     df = pd.DataFrame(rows, columns=["check", "scope", "value", "threshold", "status", "detail"])
     df["value"] = df["value"].map(lambda v: json.dumps(v, default=str) if isinstance(v, (dict, list)) else v)
+    # Some checks report a status string (e.g. a run's 'run_capped' vs threshold 'run_complete') where others report
+    # numbers. Parquet needs one type per column, so a column holding anything but numbers is written as text.
+    for col in ("value", "threshold"):
+        present = df[col][df[col].notna()]
+        if not present.map(lambda v: isinstance(v, (int, float, np.number)) and not isinstance(v, bool)).all():
+            df[col] = df[col].map(lambda v: str(v) if pd.notna(v) else None)
     return df
 
 

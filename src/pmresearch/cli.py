@@ -285,7 +285,7 @@ def _ledger(ctx: Ctx):
     marks = {}
     if not pos.empty:
         p = pos.sort_values("snapshot_at_utc").groupby("token_id").tail(1)
-        marks = {str(t): float(x) for t, x in zip(p["token_id"], p["current_price"]) if x is not None and x == x}
+        marks = {str(t): float(x) for t, x in zip(p["token_id"], p["current_price"]) if pd.notna(x)}
     events = build_events(act, trades, chain_fees=_chain_fees(ctx, act, trades))
     res = run_ledger(events, cond_tokens, winners, marks, bool(ctx.cfg.get("pnl.include_income_in_total", True)))
     return res, trades, markets, pos

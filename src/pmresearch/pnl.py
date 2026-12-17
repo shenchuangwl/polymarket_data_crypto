@@ -144,9 +144,9 @@ def chain_fee_rows(chain_logs: pd.DataFrame | None, trades: pd.DataFrame | None 
         if frame is not None and not frame.empty and "tx_hash" in frame:
             for w, tx, ts in zip(frame["wallet"].astype(str).str.lower(), frame["tx_hash"].astype(str).str.lower(),
                                  frame["ts_unix"]):
-                if ts == ts and ts is not None:
+                if pd.notna(ts):
                     lookup.setdefault((w, tx), int(ts))
-    df["ts_unix"] = [t if t is not None and t == t else lookup.get((w, tx))
+    df["ts_unix"] = [t if pd.notna(t) else lookup.get((w, tx))
                      for t, w, tx in zip(df["ts_unix"], df["wallet"], df["tx_hash"])]
     return df
 

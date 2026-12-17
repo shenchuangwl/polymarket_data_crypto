@@ -24,7 +24,8 @@ from pmresearch.collectors.chain import ChainCollector, decode_log, event_topic
 from pmresearch.collectors.gamma import GammaCollector
 from pmresearch.collectors.price_history import fetch_price_history, history_slices
 from pmresearch.collectors.ws_recorder import WsRecorder
-from pmresearch.dq import check_freshness, check_truncation, coverage_checks, wallet_coverage
+from pmresearch.dq import check_freshness, check_truncation, coverage_checks, summarize, wallet_coverage
+from pmresearch.report import write_table
 from pmresearch.http import ApiClient, MemoryFetchLog
 from pmresearch.pnl import build_events, chain_fee_rows, run_ledger
 from pmresearch.scheduler import Scheduler
@@ -207,7 +208,7 @@ def _runs(rows):
     return pd.DataFrame([{**base, **r} for r in rows])
 
 
-def test_dq_reports_truncation_and_honest_coverage():
+def test_dq_reports_truncation_and_honest_coverage(tmp_path):
     as_of = pd.Timestamp("2026-12-01")
     end = int(as_of.timestamp())
     job = f"data:/v2/trades|user={W1}|since=30d"
@@ -220,6 +221,27 @@ def test_dq_reports_truncation_and_honest_coverage():
     assert abs(cov.iloc[0]["coverage"] - 1 / 3) < 1e-3 and cov.iloc[0]["truncated"]
     chk = coverage_checks(cov, 0.95)[0]
     assert chk["status"] == "fail" and "TRUNCATED" in chk["detail"]
+    # status strings ('run_capped') sit next to numeric values: the summary must still be writable as Parquet
+    df = summarize(t + [chk])
+    paths = write_table(df, tmp_path, "dq", {"source": "test"})
+    back = pd.read_parquet([x for x in paths if x.suffix == ".parquet"][0])
+    assert "run_capped" in set(back["value"]) and len(back) == len(df)
+
+
+def test_coverage_tolerates_nullable_int_ranges():
+    """DuckDB returns BIGINT columns as nullable Int64, so a run with no covered range yet holds pd.NA (not NaN)."""
+    as_of = pd.Timestamp("2026-12-01")
+    end = int(as_of.timestamp())
+    fl = _runs([{"params_hash": "r1", "job_key": f"data:/v2/trades|user={W1}|since=30d", "status": "run_complete",
+                 "window_start": end - 30 * 86400, "window_end": end, "covered_from": end - 30 * 86400,
+                 "covered_to": end, "truncated": False},
+                {"params_hash": "r2", "job_key": f"data:/v2/activity|user={W1}|since=30d", "endpoint": "/v2/activity",
+                 "status": "run_start", "window_start": end - 30 * 86400, "window_end": end, "covered_from": None,
+                 "covered_to": None, "truncated": False}])
+    fl = fl.astype({"covered_from": "Int64", "covered_to": "Int64", "window_start": "Int64", "window_end": "Int64"})
+    cov = wallet_coverage(pd.DataFrame(), fl, [W1], ["30d"], as_of)
+    by_ep = json.loads(cov.iloc[0]["coverage_by_endpoint"])
+    assert by_ep["/v2/trades"] == 1.0 and by_ep["/v2/activity"] == 0.0 and cov.iloc[0]["truncated"]
 
 
 def test_freshness_check(cfg):

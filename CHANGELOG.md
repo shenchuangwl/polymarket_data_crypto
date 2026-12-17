@@ -5,6 +5,10 @@
 
 ## [未发布]
 
+### 修正
+- `dq` 在真实数据上崩溃：DuckDB 的可空整数列返回 `pd.NA`，原先用 `x == x` 判断缺失值会抛 `TypeError: boolean value of NA is ambiguous`。`dq`、`pnl` 与 CLI 中同类判断统一改用 `pd.notna`。
+- `dq` 结果写 Parquet 失败：截断检查把运行状态字符串（如 `run_capped`）写进 `value`/`threshold` 列，与数值混在一起。现在这两列只要含非数值就整列按文本写出。
+
 ## [0.1.0] - 2026-12-17
 
 首个版本：Polymarket Crypto 板块只读研究工具包 `pmresearch`。不下单、不签名、不需要私钥。
