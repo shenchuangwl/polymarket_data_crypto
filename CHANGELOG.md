@@ -6,6 +6,10 @@
 ## [未发布]
 
 ### 新增
+- **终端进度**：长命令在 stderr 显示原地刷新的进度条（阶段第几步 › 第几个钱包 › 当前接口已抓页数与行数 · 已用时 · 速度 ·
+  预计剩余）；输出重定向时改为每 15 秒一行 `[progress] ...`。进度同时写入 `logs/progress.json`，新命令
+  `pmresearch progress [--watch]` 可在另一个终端查看后台任务（RUNNING / FINISHED / STOPPED）。日志行和命令输出会先清掉进度行
+  再写，不会混在一起。`--no-progress` 或 `PMRESEARCH_NO_PROGRESS=1` 关闭。
 - **PnL 对账可比性判断**：`pnl_reconciliation` 新增 `comparable`、`scope_note` 两列（旧数据库打开时自动加列）。API 的
   user-stats 是全部历史，只有该钱包的抓取未被页数上限截断、且已覆盖到其加入日期（`join_date`）时才可比；positions 接口只含
   当前持仓，不与全部历史比较。不可比的行照样列出并写明原因，但不计入 `dq` 的对账通过率，改为每个钱包一条

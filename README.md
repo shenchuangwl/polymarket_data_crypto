@@ -199,6 +199,24 @@ series 的 `recurrence`，取不到时按标题和 slug 判断，来源记在 `c
 `--since 180d` 只在第一次运行时换算成绝对起点并记入 `fetch_log`，之后续跑沿用。activity 按时间倒序、trades 按 7 天分片从新到旧抓取，
 所以 `--max-pages` 上限只会丢掉最旧的数据，被截断的运行会标 `TRUNCATED`，`dq` 按实际覆盖区间计算覆盖率。
 
+### 查看进度
+
+长时间运行的命令（`run-phase`、`fetch-wallet`、`markets`、`pnl`、`metrics` 等）会显示进度：
+
+- **在终端里直接运行**：stderr 最后一行是原地刷新的进度条，按层级显示当前位置，例如
+  `phase 3 0/2 fetch-wallet › fetch-wallet 3/13 wallet 0x751a2b86 /v2/activity 880 pages 440,000 rows · 9m12s · 1.6 pages/s · ETA 25m`
+  （阶段第几步 › 第几个钱包 › 当前接口已抓页数和行数 · 已用时 · 速度 · 预计剩余）。
+- **输出被重定向到文件时**（例如 `nohup` 或后台运行）：每 15 秒在 stderr 打印一行 `[progress] ...`。
+- **在另一个终端查看后台任务**：进度同时写入 `logs/progress.json`，用下面的命令查看：
+
+```bash
+PM=".venv/bin/python -m pmresearch"
+$PM progress            # 当前状态：RUNNING / FINISHED / STOPPED（进程已不在）
+$PM progress --watch    # 每 2 秒刷新，直到任务结束（--interval 调整间隔）
+```
+
+不需要进度时加 `--no-progress`（或设环境变量 `PMRESEARCH_NO_PROGRESS=1`）。
+
 ### 常用示例
 
 ```bash

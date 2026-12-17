@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import sys
 import time
 import uuid
@@ -27,6 +28,7 @@ import pandas as pd
 from pmresearch import __version__
 from pmresearch.config import ENV_KEYS, Config, load_config
 from pmresearch.log import get_logger, log_event, redact, setup_logging
+from pmresearch.progress import PROGRESS
 from pmresearch.timeutil import fmt_dual
 
 log = get_logger("cli")
@@ -236,6 +238,35 @@ def cmd_wallets(ctx: Ctx) -> int:
     return EXIT_OK
 
 
+def cmd_progress(ctx: Ctx) -> int:
+    """Progress of a pmresearch command running in this data directory, e.g. from another terminal."""
+    from pmresearch.progress import pid_alive, read_state
+    path = ctx.cfg.path_of("storage.logs_dir") / "progress.json"
+    a = ctx.args
+    while True:
+        st = read_state(path)
+        if st is None:
+            print(f"no progress recorded yet ({path})")
+            return EXIT_OK
+        alive = st.get("running") and pid_alive(st.get("pid"))
+        age = time.time() - float(st.get("updated_at_unix", 0))
+        started = datetime.fromtimestamp(float(st.get("started_at_unix", 0)), timezone.utc)
+        if alive:
+            msg = f"RUNNING  pid {st['pid']}  `pmresearch {st.get('command', '')}`  since {fmt_dual(started)}\n  {st.get('line', '')}"
+            if age > 60:
+                msg += f"\n  (no update for {age:.0f}s: a long request or a slow step)"
+        elif st.get("running"):
+            msg = f"STOPPED  `pmresearch {st.get('command', '')}` (pid {st['pid']} gone; last: {st.get('line', '')})"
+        else:
+            msg = f"FINISHED  `pmresearch {st.get('command', '')}` after {st.get('elapsed_seconds', 0):.0f}s"
+        if a.watch and alive:
+            print("\033[2J\033[H" + msg if sys.stdout.isatty() else msg, flush=True)
+            time.sleep(max(0.5, a.interval))
+            continue
+        print(msg)
+        return EXIT_OK
+
+
 def cmd_fetch_wallet(ctx: Ctx) -> int:
     from pmresearch.collectors.data_api import DataApiCollector
     a = ctx.args
@@ -246,7 +277,10 @@ def cmd_fetch_wallet(ctx: Ctx) -> int:
     d = DataApiCollector(ctx.cfg, ctx.client, ctx.storage)
     since = None if a.since in (None, "", "all") else a.since   # the spec is anchored in fetch_log on first run
     stats_rows = []
+    lvl = PROGRESS.current()
+    lvl.total = len(wallets)
     for i, w in enumerate(wallets, 1):
+        PROGRESS.step(lvl, i - 1, f"wallet {w[:10]}")
         out = d.fetch_wallet(w, since=since, max_pages=a.max_pages or ctx.cfg.get("phases.wallet_fetch_max_pages"),
                              derive_roles=a.roles, mode=_mode(a), with_user_pnl=a.user_pnl)
         if out.get("user_stats"):
@@ -258,6 +292,7 @@ def cmd_fetch_wallet(ctx: Ctx) -> int:
               f"positions={len(out['positions'])} closed={len(out['closed_positions'])}"
               + (f"  TRUNCATED by page cap: {', '.join(t.split('_')[0] for t in trunc)} (oldest part missing; "
                  "re-run to continue)" if trunc else "  (0 rows = already complete; --refresh for new data)"))
+        PROGRESS.step(lvl, i)
     if stats_rows:
         ctx.storage.write_parquet("user_stats", pd.DataFrame(stats_rows), "data")
     return EXIT_OK
@@ -715,6 +750,8 @@ def cmd_run_phase(ctx: Ctx) -> int:
         print(f"phase must be one of {sorted(PHASES)}")
         return EXIT_USAGE
     desc, steps = PHASES[n]
+    lvl = PROGRESS.current()
+    lvl.label, lvl.total = f"phase {n}", len(steps)
     log_event(log, "phase start", phase=n, desc=desc)
     print(f"== phase {n}: {desc}")
     extra = {"leaderboard": ["--max-pages", str(ctx.cfg.get("phases.leaderboard_max_pages", 2))],
@@ -725,7 +762,8 @@ def cmd_run_phase(ctx: Ctx) -> int:
     mode_flag = ["--force"] if ctx.args.force else (["--refresh"] if ctx.args.refresh else [])
     for k in ("leaderboard", "markets", "fetch-wallet"):
         extra[k] += mode_flag
-    for step in steps:
+    for k, step in enumerate(steps):
+        PROGRESS.step(lvl, k, " ".join(step))
         argv = ["--config", str(ctx.cfg.path), "--log-level", ctx.args.log_level, *step, *extra.get(step[0], [])]
         print(f"-- {' '.join(step)}")
         rc = main(argv, _ctx_storage=ctx)
@@ -745,6 +783,8 @@ def build_parser() -> argparse.ArgumentParser:
         "docs.polymarket.com before use."))
     p.add_argument("--config", default=None, help="config.yaml path (default: config/config.yaml or $PMRESEARCH_CONFIG)")
     p.add_argument("--log-level", default="INFO")
+    p.add_argument("--no-progress", action="store_true",
+                   help="no progress line on stderr and no logs/progress.json (also: PMRESEARCH_NO_PROGRESS=1)")
     p.add_argument("--version", action="version", version=f"pmresearch {__version__}")
     sub = p.add_subparsers(dest="command", required=True, metavar="<command>")
 
@@ -912,6 +952,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--out", default=None)
     s.set_defaults(func=cmd_backtest, network=False)
 
+    s = sub.add_parser("progress", help="show the progress of a running command (from logs/progress.json)")
+    s.add_argument("--watch", action="store_true", help="refresh until the command ends")
+    s.add_argument("--interval", type=float, default=2.0, help="seconds between refreshes with --watch")
+    s.set_defaults(func=cmd_progress, network=False)
+
     s = sub.add_parser("dq", help="data-quality checks -> pass/warn/fail table")
     s.add_argument("--strict", action="store_true", help="exit 1 when any check fails")
     s.set_defaults(func=cmd_dq, network=False)
@@ -947,8 +992,11 @@ def main(argv: list[str] | None = None, _ctx_storage: Ctx | None = None) -> int:
         ctx._storage = _ctx_storage._storage   # share one DuckDB connection inside run-phase
     started = datetime.now(timezone.utc)
     log_event(log, "command start", command=args.command, at=fmt_dual(started))
+    if args.command != "progress" and not getattr(args, "no_progress", False) and not os.environ.get("PMRESEARCH_NO_PROGRESS"):
+        PROGRESS.configure(path=ctx.cfg.path_of("storage.logs_dir") / "progress.json", command=" ".join(argv or sys.argv[1:]))
     try:
-        rc = args.func(ctx)
+        with PROGRESS.task(args.command):
+            rc = args.func(ctx)
     except KeyboardInterrupt:
         print("interrupted; re-run the same command to resume")
         rc = EXIT_ERR

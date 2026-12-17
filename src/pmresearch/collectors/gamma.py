@@ -23,6 +23,7 @@ from pmresearch.collectors import first, json_list, naive_utc, to_float
 from pmresearch.config import Config
 from pmresearch.http import ApiClient
 from pmresearch.log import get_logger, log_event
+from pmresearch.progress import PROGRESS
 
 log = get_logger("gamma")
 
@@ -266,7 +267,8 @@ class GammaCollector:
         if via == "events":
             for tag in self.clf.tag_slugs or {None}:
                 for closed in closed_states:
-                    for rp, snap in jobs_for(closed):
+                    for rp, snap in PROGRESS.iterate(jobs_for(closed), f"listing {'closed' if closed else 'open'} slices",
+                                                     detail=lambda j: str(j[0].get("end_date_min", ""))[:10]):
                         stats["slices"] += 1
                         params = {"tag_slug": tag, "closed": closed, **rp, **(extra_params or {})}
                         for page in self.client.paginate(self.cfg.endpoint("gamma", "events_keyset"), params,
@@ -284,7 +286,8 @@ class GammaCollector:
                             store(rows, toks)
         else:
             for closed in closed_states:
-                for rp, snap in jobs_for(closed):
+                for rp, snap in PROGRESS.iterate(jobs_for(closed), f"listing {'closed' if closed else 'open'} slices",
+                                                 detail=lambda j: str(j[0].get("end_date_min", ""))[:10]):
                     stats["slices"] += 1
                     params = {"closed": closed, **rp, **(extra_params or {})}
                     for page in self.client.paginate(self.cfg.endpoint("gamma", "markets_keyset"), params,
@@ -324,7 +327,8 @@ class GammaCollector:
         markets, tokens, found = [], [], set()
         for closed in (True, False):
             todo = [c for c in ids if c not in found]
-            for i in range(0, len(todo), batch):
+            starts = range(0, len(todo), batch)
+            for i in PROGRESS.iterate(starts, f"market lookups ({'closed' if closed else 'open'}, {len(todo):,} ids)"):
                 params = {"condition_ids": Repeated(todo[i:i + batch]), "closed": closed}
                 for page in self.client.paginate(ep, params, force=force):
                     rows, toks = [], []

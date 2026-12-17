@@ -34,6 +34,7 @@ import httpx
 
 from pmresearch.config import Config, EndpointSpec
 from pmresearch.log import get_logger, log_event, redact
+from pmresearch.progress import PROGRESS
 
 log = get_logger("http")
 
@@ -392,6 +393,7 @@ class ApiClient:
             lo, hi = items_range(items, ts_field)
             self._record(ep, params, 0, "", len(items), "complete", res, checkpoint=ck,
                          meta={**meta, "covered_from": lo, "covered_to": hi, "truncated": False})
+            PROGRESS.page(ep.path, len(items))
             yield Page(items, 0, None, None, res.archive_ref, res.fetched_at_utc, params or {}, lo, hi)
 
     @staticmethod
@@ -475,6 +477,7 @@ class ApiClient:
             hi_all = hi if hi_all is None else (hi_all if hi is None else max(hi_all, hi))
             self._record(ep, params, page_no, "" if done else next_cursor, len(items), "page", res,
                          checkpoint=checkpoint, meta={**meta, "covered_from": lo, "covered_to": hi})
+            PROGRESS.page(ep.path, len(items))
             yield Page(items, page_no, cursor, None if done else next_cursor, res.archive_ref, res.fetched_at_utc, q,
                        lo, hi)
             fetched += 1
@@ -532,6 +535,7 @@ class ApiClient:
             hi_all = hi if hi_all is None else (hi_all if hi is None else max(hi_all, hi))
             self._record(ep, params, page_no, "" if done else str(next_offset), len(items), "page", res,
                          checkpoint=checkpoint, meta={**meta, "covered_from": lo, "covered_to": hi})
+            PROGRESS.page(ep.path, len(items))
             yield Page(items, page_no, str(offset), None if done else str(next_offset), res.archive_ref,
                        res.fetched_at_utc, q, lo, hi)
             fetched += 1
@@ -565,6 +569,7 @@ class ApiClient:
             hi_all = hi if hi_all is None else (hi_all if hi is None else max(hi_all, hi))
             self._record(ep, params, page_no, json.dumps(nxt) if nxt else "", len(items), "page", res,
                          checkpoint=checkpoint, meta={**meta, "covered_from": lo, "covered_to": hi})
+            PROGRESS.page(ep.path, len(items))
             yield Page(items, page_no, None, json.dumps(nxt) if nxt else None, res.archive_ref, res.fetched_at_utc, q,
                        lo, hi)
             page_no += 1

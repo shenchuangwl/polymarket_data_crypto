@@ -14,6 +14,7 @@ import pandas as pd
 
 from pmresearch.config import Config
 from pmresearch.pnl import LedgerResult
+from pmresearch.progress import PROGRESS
 from pmresearch.timeutil import window_start
 
 EPS = 1e-9
@@ -144,7 +145,7 @@ def compute_metrics(trades: pd.DataFrame, ledger: LedgerResult, markets: pd.Data
     crypto_markets = set(mk.loc[mk.get("is_crypto") == True, "condition_id"]) if not mk.empty else set()  # noqa: E712
     rows = []
     wallets = sorted(set(trades["wallet"]) | (set(led["wallet"]) if not led.empty else set()))
-    for w in wallets:
+    for w in PROGRESS.iterate(wallets, "metrics wallets", detail=lambda x: x[:10]):
         tw_all = trades[trades["wallet"] == w]
         lw_all = led[led["wallet"] == w] if not led.empty else led
         first_ts = tw_all["ts_unix"].min() if not tw_all.empty else np.nan

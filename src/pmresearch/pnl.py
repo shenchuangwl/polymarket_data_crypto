@@ -41,6 +41,8 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
+from pmresearch.progress import PROGRESS
+
 INCOME_TYPES = {"REWARD", "MAKER_REBATE", "TAKER_REBATE", "REFERRAL_REWARD", "YIELD"}
 UNMODELED_TYPES = {"CONVERSION", "MIGRATION", "DIRECTIONAL_SPLIT", "DIRECTIONAL_MERGE", "THRESHOLD_COMPOSE",
                    "THRESHOLD_DECOMPOSE"}
@@ -330,14 +332,18 @@ def run_ledger(events: pd.DataFrame, cond_tokens: dict | None = None, winners: d
     cond_tokens, winners, marks = cond_tokens or {}, winners or {}, marks or {}
     fee_info = events.attrs.get("fee_info", {}) if hasattr(events, "attrs") else {}
     led, lots_out, open_rows, summaries = [], [], [], []
-    for wallet, ev in events.groupby("wallet", sort=False):
+    groups = list(events.groupby("wallet", sort=False))
+    for wallet, ev in PROGRESS.iterate(groups, "ledger wallets", detail=lambda g: g[0][:10]):
+        prog, n_ev = PROGRESS.current(), len(ev)
         books: dict[str, TokenBook] = defaultdict(TokenBook)
         tok_cond: dict[str, str] = {}
         fees_by_token: dict[str, float] = defaultdict(float)
         acquired_by_token: dict[str, float] = defaultdict(float)
         s = defaultdict(float)
         anomalies = 0
-        for e in ev.to_dict("records"):
+        for j, e in enumerate(ev.to_dict("records")):
+            if j % 50_000 == 0 and n_ev > 50_000:
+                PROGRESS.step(prog, detail=f"{wallet[:10]} {j:,}/{n_ev:,} events")
             kind, ts, qty, usdc = e["kind"], int(e["ts_unix"]), _num(e["qty"]), _num(e["usdc"])
             cid, tok = e.get("condition_id"), (str(e["token_id"]) if e.get("token_id") else None)
             rec = {"wallet": wallet, "ts_unix": ts, "ref_uid": e.get("ref_uid"), "kind": kind,

@@ -54,13 +54,27 @@ class ConsoleFormatter(logging.Formatter):
         return redact(base)
 
 
+# Set by pmresearch.progress: clear the terminal status line before a console log line and redraw it after.
+CONSOLE_HOOKS: dict = {"before": None, "after": None}
+
+
+class _ConsoleHandler(logging.StreamHandler):
+    def emit(self, record: logging.LogRecord) -> None:
+        before, after = CONSOLE_HOOKS.get("before"), CONSOLE_HOOKS.get("after")
+        if before:
+            before()
+        super().emit(record)
+        if after:
+            after()
+
+
 def setup_logging(logs_dir: str | Path | None = None, level: str = "INFO", filename: str = "pmresearch.jsonl") -> None:
     global _CONFIGURED
     root = logging.getLogger("pmresearch")
     root.setLevel(level.upper())
     if _CONFIGURED:
         return
-    console = logging.StreamHandler(sys.stderr)
+    console = _ConsoleHandler(sys.stderr)
     console.setFormatter(ConsoleFormatter())
     root.addHandler(console)
     if logs_dir:
