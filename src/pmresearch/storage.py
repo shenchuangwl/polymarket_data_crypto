@@ -41,6 +41,43 @@ class Storage:
         if not schema.exists():  # e.g. PMRESEARCH_ROOT points at a data-only directory
             schema = PROJECT_ROOT / "sql" / "schema.sql"
         self.con.execute(schema.read_text(encoding="utf-8"))
+        self._migrate()
+
+    # ------------------------------------------------------------------ migrations (run once per database)
+    def _migrate(self) -> None:
+        self.con.execute("CREATE TABLE IF NOT EXISTS schema_migrations (name VARCHAR PRIMARY KEY, "
+                         "applied_at_utc TIMESTAMP, detail VARCHAR)")
+        done = {r[0] for r in self.con.execute("SELECT name FROM schema_migrations").fetchall()}
+        for name, fn in (("activity_uid_condition_v1", self._migrate_activity_uid_condition),):
+            if name not in done:
+                detail = fn()
+                self.con.execute("INSERT INTO schema_migrations VALUES (?, ?, ?)",
+                                 [name, datetime.now(timezone.utc).replace(tzinfo=None), detail])
+                log_event(log, "migration applied", name=name, detail=detail)
+
+    def _migrate_activity_uid_condition(self) -> str:
+        """Re-key stored token-less activity rows (MERGE, REDEEM, ...) to the key that includes the condition
+        (collectors.data_api.activity_uid), so re-fetching does not store them a second time. A row is re-keyed only
+        when its old key is reproduced exactly from the stored columns; other rows are left as they are. Rows lost
+        to the old key are recovered by re-fetching (fetch-wallet --force)."""
+        from pmresearch.collectors import uid
+        from pmresearch.collectors.data_api import activity_uid
+        rows = self.con.execute("SELECT activity_uid, source, wallet, type, tx_hash, side, size, usdc_size, ts_unix, "
+                                "condition_id FROM activity WHERE token_id IS NULL OR token_id = ''").fetchall()
+        def f(x):
+            return None if x is None or (isinstance(x, float) and x != x) else x
+        moves, skipped = [], 0
+        for old, src, w, typ, tx, side, size, usdc, ts, cid in rows:
+            size, usdc, side = f(size), f(usdc), (side or "")
+            if uid(src, w, typ, tx, "", side, size, usdc, ts) != old:
+                skipped += 1
+                continue
+            new = activity_uid(src, w, typ, tx, "", side, size, usdc, ts, cid)
+            if new != old:
+                moves.append((new, old))
+        if moves:
+            self.con.executemany("UPDATE activity SET activity_uid = ? WHERE activity_uid = ?", moves)
+        return f"re-keyed {len(moves)} token-less activity rows; left {skipped} whose old key did not reproduce"
 
     def table_columns(self, table: str) -> list[str]:
         rows = self.con.execute(

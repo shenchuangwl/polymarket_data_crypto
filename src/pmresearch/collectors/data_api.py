@@ -45,6 +45,21 @@ def _fetched(page) -> datetime:
     return page.fetched_at_utc.replace(tzinfo=None)
 
 
+def keep_repeats(rows: list[dict], key: str) -> list[dict]:
+    """Identical items in one API response are separate fills (seen 2026-12-17: three identical 877-share fills in
+    one response, all needed to cover a later merge), but they share every field and so the row key. The first
+    keeps its key (rows already stored stay valid); each repeat gets the key plus an occurrence number. Repeats
+    split across two pages are not told apart (rare: the API pages newest-first)."""
+    seen: dict[str, int] = {}
+    for r in rows:
+        k = r[key]
+        n = seen.get(k, 0)
+        seen[k] = n + 1
+        if n:
+            r[key] = uid(k, n)
+    return rows
+
+
 def normalize_trade(t: dict, source: str, page=None) -> dict:
     wallet = (first(t, "proxy_wallet", "proxyWallet") or "").lower()
     size, price = to_float(t.get("size")), to_float(t.get("price"))
@@ -68,6 +83,14 @@ def normalize_trade(t: dict, source: str, page=None) -> dict:
     }
 
 
+def activity_uid(source, wallet, typ, tx, token, side, size, usdc, ts, condition_id) -> str:
+    """Row key of an activity item. Rows without a token (MERGE, SPLIT, REDEEM, ...) also key on the condition: one
+    batched transaction can merge or redeem equal amounts in several markets (seen 2026-12-17: 114 MERGE rows, $52k,
+    had been dropped as duplicates). Rows with a token keep the original key."""
+    parts = [source, wallet, typ, tx, token, side, size, usdc, ts]
+    return uid(*parts) if token else uid(*parts, condition_id)
+
+
 def normalize_activity(a: dict, source: str, page=None) -> dict:
     wallet = (first(a, "proxy_wallet", "proxyWallet") or "").lower()
     ts = first(a, "timestamp")
@@ -76,7 +99,8 @@ def normalize_activity(a: dict, source: str, page=None) -> dict:
     token = str(first(a, "token_id", "asset", default="") or "")
     size, usdc = to_float(a.get("size")), to_float(first(a, "usdc_size", "usdcSize"))
     return {
-        "activity_uid": uid(source, wallet, typ, tx, token, a.get("side"), size, usdc, ts),
+        "activity_uid": activity_uid(source, wallet, typ, tx, token, a.get("side"), size, usdc, ts,
+                                     first(a, "condition_id", "conditionId")),
         "wallet": wallet, "type": typ, "side": (a.get("side") or "").upper() or None, "token_id": token or None,
         "condition_id": first(a, "condition_id", "conditionId"), "outcome": a.get("outcome"),
         "outcome_index": _oi(first(a, "outcome_index", "outcomeIndex")),
@@ -242,7 +266,7 @@ class DataApiCollector:
         frames: list[pd.DataFrame] = []
 
         def sink(page) -> int:
-            recs = [normalize_trade(t, self.source, page) for t in page.items]
+            recs = keep_repeats([normalize_trade(t, self.source, page) for t in page.items], "trade_uid")
             if role != "unknown":
                 for r in recs:
                     r["role"] = role
@@ -260,7 +284,7 @@ class DataApiCollector:
         params = {"user": user, "takerOnly": taker_only, "market": condition_id}   # legacy params: UNVERIFIED
         rows = []
         for page in self._pages("trades", params, max_pages, force, ts_field="timestamp"):
-            rows.extend(normalize_trade(t, self.source, page) for t in page.items)
+            rows.extend(keep_repeats([normalize_trade(t, self.source, page) for t in page.items], "trade_uid"))
         df = pd.DataFrame(rows)
         self._ingest("trades", df)
         return df
@@ -301,7 +325,7 @@ class DataApiCollector:
             params = {"user": user, "type": types}   # legacy: UNVERIFIED, no sort param known
             rows = []
             for page in self._pages("activity", params, max_pages, mode == "force", ts_field="timestamp"):
-                rows.extend(normalize_activity(a, self.source, page) for a in page.items)
+                rows.extend(keep_repeats([normalize_activity(a, self.source, page) for a in page.items], "activity_uid"))
             df = pd.DataFrame(rows)
             self._ingest("activity", df)
             return df
@@ -311,7 +335,7 @@ class DataApiCollector:
         frames: list[pd.DataFrame] = []
 
         def sink(page) -> int:
-            df = pd.DataFrame([normalize_activity(a, self.source, page) for a in page.items])
+            df = pd.DataFrame(keep_repeats([normalize_activity(a, self.source, page) for a in page.items], "activity_uid"))
             frames.append(df)
             self._ingest("activity", df)
             return len(df)

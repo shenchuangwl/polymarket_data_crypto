@@ -85,3 +85,55 @@ def test_clean_trades_rules(cfg):
     clean, log = clean_trades(t, cfg)
     assert len(clean) == 2 and bool(clean["flag_dust"].sum() == 1)
     assert set(log["rule"]) >= {"duplicate_fill", "dust", "excluded_address", "invalid_price"}
+
+
+def test_activity_uid_keeps_batched_merges_apart(cfg):
+    """One transaction can merge equal amounts in several markets; MERGE rows carry no token, so the key needs the
+    condition (114 MERGE rows were dropped as duplicates before). Rows with a token keep their original key."""
+    from pmresearch.collectors import uid
+    from pmresearch.collectors.data_api import normalize_activity
+    from pmresearch.storage import Storage
+    base = {"proxy_wallet": "0xA1", "type": "MERGE", "transaction_hash": "0xbatch", "token_id": "", "side": "",
+            "size": 4970.0, "usdc_size": 4970.0, "timestamp": 1796775661, "outcome_index": 999}
+    m1, m2 = ({**base, "condition_id": "0xc1"}, {**base, "condition_id": "0xc2"})
+    r1, r2 = normalize_activity(m1, "data_v2"), normalize_activity(m2, "data_v2")
+    assert r1["activity_uid"] != r2["activity_uid"]
+    tr = {**base, "type": "TRADE", "token_id": "111", "side": "BUY", "condition_id": "0xc1", "price": 0.5}
+    assert normalize_activity(tr, "data_v2")["activity_uid"] == uid("data_v2", "0xa1", "TRADE", "0xbatch", "111", "BUY",
+                                                                    4970.0, 4970.0, 1796775661)
+    # an existing database: the stored row still has the old key; the migration re-keys it, so a re-fetch adds only
+    # the row that had been lost instead of storing the kept one twice
+    st = Storage(cfg)
+    old = {**r1, "activity_uid": uid("data_v2", "0xa1", "MERGE", "0xbatch", "", "", 4970.0, 4970.0, 1796775661)}
+    st.insert("activity", pd.DataFrame([old]))
+    st.con.execute("DELETE FROM schema_migrations")
+    st._migrate()
+    assert st.df("SELECT activity_uid FROM activity")["activity_uid"].tolist() == [r1["activity_uid"]]
+    st.insert("activity", pd.DataFrame([r1, r2]))
+    assert st.count("activity") == 2
+    assert "re-keyed 1" in st.df("SELECT detail FROM schema_migrations").iloc[0, 0]
+    st._migrate()                                                          # applied once only
+    assert st.count("schema_migrations") == 1
+    st.close()
+
+
+def test_identical_fills_in_one_response_are_all_kept(cfg):
+    """Three identical fills in one response are three fills: the first keeps its key, repeats get a suffix."""
+    import httpx
+    from pmresearch.collectors.data_api import DataApiCollector, normalize_activity
+    from pmresearch.http import ApiClient, MemoryFetchLog
+    from pmresearch.storage import Storage
+    fill = {"proxy_wallet": "0xa1", "type": "TRADE", "transaction_hash": "0xt", "token_id": "d1", "side": "BUY",
+            "condition_id": "0xc", "size": 877.0, "usdc_size": 657.75, "price": 0.75, "timestamp": 1_780_000_000 - 60}
+    other = {**fill, "size": 10.0, "usdc_size": 7.5}
+
+    def handler(req):
+        return httpx.Response(200, json={"data": [fill, fill, other, fill], "pagination": {"has_more": False}})
+
+    st = Storage(cfg)
+    client = ApiClient(cfg, transport=httpx.MockTransport(handler), fetch_log=MemoryFetchLog(), sleep=lambda s: None)
+    df = DataApiCollector(cfg, client, st).activity("0xa1", since="7d", now=1_780_000_000)
+    assert len(df) == 4 and df["activity_uid"].nunique() == 4
+    assert normalize_activity(fill, "data_v2")["activity_uid"] in set(df["activity_uid"])     # first keeps its key
+    assert st.df("SELECT SUM(size) s FROM activity").iloc[0, 0] == 877 * 3 + 10
+    st.close()
