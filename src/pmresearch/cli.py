@@ -157,11 +157,21 @@ def cmd_status(ctx: Ctx) -> int:
 
 
 def cmd_markets(ctx: Ctx) -> int:
-    from pmresearch.collectors.gamma import GammaCollector
+    from pmresearch.collectors.gamma import GammaCollector, parse_bound
     a = ctx.args
     states = {"both": (False, True), "open": (False,), "closed": (True,)}[a.closed]
+    try:
+        lo, hi = parse_bound(a.end_date_min), parse_bound(a.end_date_max)
+    except ValueError as exc:
+        print(f"bad --end-date-min/--end-date-max: {exc}")
+        return EXIT_USAGE
+    if lo and hi and hi <= lo:
+        print("--end-date-max must be later than --end-date-min")
+        return EXIT_USAGE
     g = GammaCollector(ctx.cfg, ctx.client, ctx.storage)
-    mdf, tdf = g.collect_crypto_markets(states, max_pages=a.max_pages, via=a.via, mode=_mode(a))
+    mdf, tdf = g.collect_crypto_markets(states, max_pages=a.max_pages, via=a.via, mode=_mode(a),
+                                        end_date_min=lo, end_date_max=hi, slice_hours=a.slice_hours,
+                                        unbounded=a.unbounded)
     print(f"crypto markets: {len(mdf)}  tokens: {len(tdf)}  (stored total: {ctx.storage.count('markets')})")
     if not mdf.empty:
         _print_df(mdf[[c for c in ("condition_id", "question", "crypto_asset", "cadence", "end_date", "closed") if c in mdf]], 15)
@@ -481,10 +491,16 @@ def cmd_klines(ctx: Ctx) -> int:
     return EXIT_OK
 
 
+def _recent_window(ctx: Ctx) -> dict:
+    return {"lookback_hours": float(ctx.cfg.get("markets.recent_lookback_hours", 48)),
+            "horizon_hours": float(ctx.cfg.get("markets.recent_horizon_hours", 48))}
+
+
 def cmd_price_history(ctx: Ctx) -> int:
     from pmresearch.collectors.price_history import fetch_price_history, recent_market_tokens
     a = ctx.args
-    tokens = list(a.token or []) or (recent_market_tokens(ctx.storage, a.from_markets) if a.from_markets else [])
+    tokens = list(a.token or []) or (recent_market_tokens(ctx.storage, a.from_markets, updown_only=not a.any_market,
+                                                         **_recent_window(ctx)) if a.from_markets else [])
     if not tokens:
         print("no tokens: pass --token or --from-markets N (after `markets`)")
         return EXIT_USAGE
@@ -516,10 +532,9 @@ def cmd_holders(ctx: Ctx) -> int:
     a = ctx.args
     conds = list(a.condition or [])
     if not conds and a.from_markets:
-        now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
-        conds = list(ctx.storage.df("SELECT condition_id FROM markets WHERE COALESCE(is_crypto, FALSE) AND "
-                                    "(start_date IS NULL OR start_date <= ?) ORDER BY end_date DESC NULLS LAST LIMIT ?",
-                                    [now_utc, a.from_markets])["condition_id"])
+        from pmresearch.collectors.price_history import recent_crypto_markets
+        conds = list(recent_crypto_markets(ctx.storage, a.from_markets, updown_only=not a.any_market,
+                                           **_recent_window(ctx))["condition_id"])
     if not conds:
         print("no conditions: pass --condition or --from-markets N (after `markets`)")
         return EXIT_USAGE
@@ -665,7 +680,8 @@ def cmd_run_phase(ctx: Ctx) -> int:
     log_event(log, "phase start", phase=n, desc=desc)
     print(f"== phase {n}: {desc}")
     extra = {"leaderboard": ["--max-pages", str(ctx.cfg.get("phases.leaderboard_max_pages", 2))],
-             "markets": ["--max-pages", str(ctx.cfg.get("phases.markets_max_pages", 5))],
+             "markets": ([] if ctx.cfg.get("phases.markets_max_pages") is None
+                         else ["--max-pages", str(ctx.cfg.get("phases.markets_max_pages"))]),
              "fetch-wallet": ["--sample", str(ctx.args.sample or ctx.cfg.get("phases.sample_wallets", 5))]}
     mode_flag = ["--force"] if ctx.args.force else (["--refresh"] if ctx.args.refresh else [])
     for k in ("leaderboard", "markets", "fetch-wallet"):
@@ -697,10 +713,19 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--timeout", type=float, default=None)
     s.set_defaults(func=cmd_status, network=False)
 
-    s = sub.add_parser("markets", help="collect crypto markets/tokens from Gamma")
+    s = sub.add_parser("markets", help="collect crypto markets/tokens from Gamma, windowed by end date")
     s.add_argument("--via", choices=["events", "markets"], default="events")
     s.add_argument("--closed", choices=["both", "open", "closed"], default="both")
-    s.add_argument("--max-pages", type=int, default=None)
+    s.add_argument("--max-pages", type=int, default=None, help="page cap per end-date slice")
+    s.add_argument("--end-date-min", default=None, help="UTC date/time, 'now', or offset like now-7d / now-12h "
+                   "(default: closed -> markets.closed_backfill_days ago, or the stored watermark with --refresh; "
+                   "open -> now - markets.open_lookback_hours)")
+    s.add_argument("--end-date-max", default=None, help="UTC date/time, 'now', or offset like now+48h "
+                   "(default: closed -> now; open -> now + markets.open_horizon_hours)")
+    s.add_argument("--slice-hours", type=float, default=None, help="hours per listing slice (default "
+                   "markets.slice_hours = 24, one UTC day)")
+    s.add_argument("--unbounded", action="store_true", help="list without an end-date window (ascending id "
+                   "order: oldest events first)")
     _add_mode(s)
     s.set_defaults(func=cmd_markets, network=True)
 
@@ -788,7 +813,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("price-history", help="token price history (Data API v2 or CLOB), incremental, <=15-day slices")
     s.add_argument("--token", nargs="*")
-    s.add_argument("--from-markets", type=int, default=None, help="tokens of the N most recent crypto markets")
+    s.add_argument("--from-markets", type=int, default=None, help="tokens of the N up/down crypto markets with the "
+                   "latest end date inside the markets.recent_* window")
+    s.add_argument("--any-market", action="store_true", help="with --from-markets: not only up/down markets")
     s.add_argument("--source", choices=["data", "clob"], default="data")
     s.add_argument("--since", default="30d")
     s.add_argument("--fidelity", type=int, default=None, help="CLOB only: minutes per point")
@@ -805,7 +832,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("holders", help="/v2/holders per condition -> holders_snapshots (daily snapshot)")
     s.add_argument("--condition", nargs="*")
-    s.add_argument("--from-markets", type=int, default=None, help="the N most recent crypto markets")
+    s.add_argument("--from-markets", type=int, default=None, help="the N up/down crypto markets with the latest "
+                   "end date inside the markets.recent_* window")
+    s.add_argument("--any-market", action="store_true", help="with --from-markets: not only up/down markets")
     s.add_argument("--include-pnl", action="store_true", help="per-holder PnL (one condition per request)")
     s.add_argument("--min-balance", type=float, default=None)
     s.add_argument("--max-pages", type=int, default=1)

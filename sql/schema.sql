@@ -37,6 +37,10 @@ CREATE TABLE IF NOT EXISTS markets (
     fetched_at_utc      TIMESTAMP,
     raw_ref             VARCHAR
 );
+-- added in 0.2.0; ALTER keeps databases created by 0.1.x working (columns are filled on the next markets pull)
+ALTER TABLE markets ADD COLUMN IF NOT EXISTS series_slug VARCHAR;
+ALTER TABLE markets ADD COLUMN IF NOT EXISTS series_recurrence VARCHAR;   -- raw Gamma series recurrence
+ALTER TABLE markets ADD COLUMN IF NOT EXISTS cadence_source VARCHAR;      -- series | text
 
 CREATE TABLE IF NOT EXISTS tokens (
     token_id        VARCHAR PRIMARY KEY,

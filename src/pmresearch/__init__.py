@@ -3,4 +3,4 @@
 This package never places orders, never signs anything and holds no private keys.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

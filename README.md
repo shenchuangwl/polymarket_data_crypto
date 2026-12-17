@@ -148,7 +148,7 @@ docker compose -f scripts/docker-compose.yml up -d scheduler   # 按 config.yaml
 ```bash
 PM=".venv/bin/python -m pmresearch"
 $PM status                 # 0 = Gamma / Data / CLOB 可达；3 = 不可达（不会抓取任何数据）
-$PM run-phase 1            # 市场目录
+$PM run-phase 1            # 市场目录：近 30 天已结束 + 未来 48 小时内结束的 Crypto 市场（按天分段）
 $PM run-phase 2            # 排行榜 → 候选钱包
 bash scripts/run_local.sh 3   # 小样本端到端：3 个钱包跑 phase 3–6（1–2 的表为空时会先补跑）
 ```
@@ -167,6 +167,12 @@ bash scripts/run_local.sh 3   # 小样本端到端：3 个钱包跑 phase 3–6�
 | 6 | 基准回测（压力情景、样本内外）+ 报告 | `backtest`、`report` |
 
 `python -m pmresearch run-phase N [--refresh|--force]` 依次执行该阶段命令；任何一步失败就停下并提示，已完成的抓取不会重复。
+
+`markets` 按结束时间窗口抓取，每个 UTC 日一段：已结束市场默认取最近 `markets.closed_backfill_days`（30）天，
+`--refresh` 时从已存最新的结束时间减 48 小时接着抓；未结束市场取「现在前 24 小时到后 48 小时」内结束的。
+窗口可用 `--end-date-min` / `--end-date-max` 指定（日期、`now`，或 `now-7d`、`now+48h` 这类偏移）。
+已过去两天以上的分段抓完后不再重抓，较新的分段每小时最多重抓一次。周期（5m / 15m / 1h / 4h / daily）优先取事件
+series 的 `recurrence`，取不到时按标题和 slug 判断，来源记在 `cadence_source`。
 
 ### 其他命令
 
@@ -197,13 +203,13 @@ bash scripts/run_local.sh 3   # 小样本端到端：3 个钱包跑 phase 3–6�
 
 ```bash
 PM=".venv/bin/python -m pmresearch"
-$PM markets --closed both --max-pages 5
+$PM markets --closed closed --end-date-min 2026-12-01 --end-date-max 2026-12-08   # 回补指定日期
 $PM leaderboard --window 30d --max-pages 2          # category=crypto 无结果时试 --category none
 $PM fetch-wallet 0x候选钱包地址 --since 180d --roles
 $PM pnl && $PM metrics && $PM score --window 30d && $PM features
 $PM fetch-wallet --sample 5 --refresh               # 增量：只抓新数据
 $PM chain --sample 5 --since 7d                     # 需要 POLYGON_RPC_URL
-$PM klines --interval 1m --since 30d && $PM price-history --from-markets 20
+$PM klines --interval 1m --since 30d && $PM price-history --from-markets 20   # 最近 48 小时内结束的 up/down 市场
 $PM record-books --from-markets 4 --duration 900    # 录制最近到期的 4 个 Crypto 市场 15 分钟
 $PM merge-books
 $PM backtest --strategy pair_cost late_favorite --scenarios all --splits walk_forward
