@@ -172,3 +172,38 @@ def test_markets_cli_rejects_bad_window(cfg, tmp_path, capsys):
     assert main(["--config", str(p), "markets", "--end-date-min", "2026-12-16", "--end-date-max", "2026-12-15"]) == 2
     out = capsys.readouterr().out
     assert "bad --end-date-min" in out and "must be later" in out
+
+
+def test_markets_by_condition_one_request_each_any_category(cfg):
+    """A wallet's traded markets are fetched by condition id, whatever their category, so PnL knows outcomes.
+    Gamma ignores comma-joined condition_ids (live check 2026-12-17), so the collector sends one id per request."""
+    book = {"0xa": {"conditionId": "0xa", "question": "Will X win the 2027 election?", "outcomes": '["Yes", "No"]',
+                    "outcomePrices": '["0", "1"]', "clobTokenIds": '["a1", "a2"]', "closed": True,
+                    "endDate": "2026-11-01T00:00:00Z"},
+            "0xb": {"conditionId": "0xb", "question": "Bitcoin Up or Down - December 1, 5PM ET",
+                    "slug": "btc-updown-1h-1", "outcomes": '["Up", "Down"]', "outcomePrices": '["1", "0"]',
+                    "clobTokenIds": '["b1", "b2"]', "closed": True, "endDate": "2026-12-01T22:00:00Z"}}
+    calls = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        assert urlparse(str(req.url)).path == "/markets/keyset"
+        q = parse_qs(urlparse(str(req.url)).query)
+        ids, closed = q.get("condition_ids", []), q.get("closed", ["false"])[0] == "true"
+        calls.append((ids, closed))
+        # like the live API: a comma-joined value matches nothing, and closed markets only come with closed=true
+        found = [book[i] for i in ids if i in book and book[i]["closed"] == closed]
+        return httpx.Response(200, json={"markets": found})
+
+    flog = MemoryFetchLog()
+    g = GammaCollector(cfg, _client(cfg, handler, flog), None)
+    mdf, tdf = g.collect_by_conditions(["0xa", "0xb", "0xa", "0xmissing"])
+    # one id per request, de-duplicated; closed first, then open only for what is still missing
+    assert calls == [(["0xa"], True), (["0xb"], True), (["0xmissing"], True), (["0xmissing"], False)]
+    m = mdf.set_index("condition_id")
+    assert not m.loc["0xa", "is_crypto"] and m.loc["0xb", "is_crypto"] and m.loc["0xb", "cadence"] == "1h"
+    assert set(m.index) == {"0xa", "0xb"}
+    winners = tdf.set_index("token_id")["is_winner"]
+    assert winners["a2"] and not winners["a1"] and winners["b1"]
+    # a rerun (the CLI passes only ids not stored yet) skips requests already logged as complete
+    GammaCollector(cfg, _client(cfg, handler, flog), None).collect_by_conditions(["0xmissing"])
+    assert len(calls) == 4

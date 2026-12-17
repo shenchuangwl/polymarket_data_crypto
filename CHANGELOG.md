@@ -10,6 +10,10 @@
   user-stats 是全部历史，只有该钱包的抓取未被页数上限截断、且已覆盖到其加入日期（`join_date`）时才可比；positions 接口只含
   当前持仓，不与全部历史比较。不可比的行照样列出并写明原因，但不计入 `dq` 的对账通过率，改为每个钱包一条
   `pnl_reconciliation_scope` 警告；报告分「可比」与「不可比」两张表。
+- `markets --from-wallets [钱包 ...]`：抓取这些钱包（不给则为全部已存钱包）交易过、但尚未入库的市场，不限类别，
+  让 PnL 知道它们的结算结果（按结束日期抓取的 Crypto 目录只有近期市场）。实测 Gamma 只认重复的 `condition_ids` 参数、
+  且默认只返回未结束市场，所以每个市场单独请求，先 `closed=true`，找不到再查未结束的；请求按条记入 `fetch_log`，可续跑。
+  非 Crypto 市场以 `is_crypto = false` 入库，不影响 Crypto 水位线和 `--from-markets` 选择。
 
 ### 修正
 - `dq` 在真实数据上崩溃：DuckDB 的可空整数列返回 `pd.NA`，原先用 `x == x` 判断缺失值会抛 `TypeError: boolean value of NA is ambiguous`。`dq`、`pnl` 与 CLI 中同类判断统一改用 `pd.notna`。
@@ -20,6 +24,9 @@
   `FEE:activity_implied`，优先级低于链上与 API 字段（同一笔交易只记一次），净现金流不变。
 - PnL 对账：API 的 `realized_pnl` 已扣手续费，改为与本地 `realized − fees`（`realized_net_*`）比较；API 的 `fees_paid`
   为负数，改为取反后比较。
+- PnL 对账：API 的 `realized_pnl` 包含已结算但未赎回的持仓（其 `unrealized_pnl` 不含这部分；在一个有 166 个已结算未赎回
+  亏损 token 的钱包上，本地不含这部分的未实现盈亏与 API 相差 0.45%）。现改为与本地 `realized − fees + settlement_unredeemed`
+  （`realized_net+unredeemed_*`）比较。
 - 覆盖率误报：`/v2/trades` 没有排序参数，按 7 天分片从新到旧抓取；分片在中途被页数上限截断时，原先完全不记录已覆盖区间，
   `dq` 便把已存了 10,000 笔成交（6 天）的钱包算成 0% 覆盖。现在只要该分片返回的条目实测按时间从新到旧排列（逐条检查，
   不假定），就记录 [最早一条, 分片结束] 为已覆盖；顺序不符时仍不记录。2026-12-17 抽查的 41 个 `/v2/trades` 分片全部是从新到旧。

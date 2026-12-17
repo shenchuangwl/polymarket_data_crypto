@@ -543,9 +543,12 @@ def reconcile(summary: pd.DataFrame, positions: pd.DataFrame | None = None, user
         if stats:
             atp = stats.get("all_time_pnl") or {}
             scope = history_scope(stats, history.get(w))            # user-stats values are all-time
-            # all_time_pnl.realized_pnl is net of fees (realized_pnl = trade_pnl + fees_paid; fees_paid < 0)
-            add(w, f"realized_net_{method}", r[f"realized_{method}"] - r.get("fees", 0.0), "user_stats.realized_pnl",
-                atp.get("realized_pnl"), *scope)
+            # all_time_pnl.realized_pnl is net of fees (realized_pnl = trade_pnl + fees_paid; fees_paid < 0) and counts
+            # resolved positions that were not redeemed yet: its unrealized_pnl leaves them out (checked 2026-12-17 on a
+            # wallet with 166 resolved, unredeemed losing tokens: local unrealized without them matched within 0.5%)
+            add(w, f"realized_net+unredeemed_{method}",
+                r[f"realized_{method}"] - r.get("fees", 0.0) + r.get(f"settlement_unredeemed_{method}", 0.0),
+                "user_stats.realized_pnl", atp.get("realized_pnl"), *scope)
             add(w, f"unrealized_{method}", r[f"unrealized_{method}"], "user_stats.unrealized_pnl",
                 atp.get("unrealized_pnl"), *scope)
             add(w, "income", r["income"], "user_stats.wallet_income", atp.get("wallet_income"), *scope)

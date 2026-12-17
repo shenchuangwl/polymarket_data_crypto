@@ -169,12 +169,31 @@ def cmd_markets(ctx: Ctx) -> int:
         print("--end-date-max must be later than --end-date-min")
         return EXIT_USAGE
     g = GammaCollector(ctx.cfg, ctx.client, ctx.storage)
+    if a.from_wallets is not None:
+        return _markets_from_wallets(ctx, g, [w.lower() for w in a.from_wallets])
     mdf, tdf = g.collect_crypto_markets(states, max_pages=a.max_pages, via=a.via, mode=_mode(a),
                                         end_date_min=lo, end_date_max=hi, slice_hours=a.slice_hours,
                                         unbounded=a.unbounded)
     print(f"crypto markets: {len(mdf)}  tokens: {len(tdf)}  (stored total: {ctx.storage.count('markets')})")
     if not mdf.empty:
         _print_df(mdf[[c for c in ("condition_id", "question", "crypto_asset", "cadence", "end_date", "closed") if c in mdf]], 15)
+    return EXIT_OK
+
+
+def _markets_from_wallets(ctx: Ctx, g, wallets: list[str]) -> int:
+    """Markets that the given wallets (all wallets with stored activity/trades when none is given) traded but that
+    are not stored yet, any category: the ledger needs their outcomes to tell realized from open positions."""
+    where = ("WHERE wallet IN (" + ",".join("?" * len(wallets)) + ")") if wallets else ""
+    q = (f"SELECT DISTINCT condition_id FROM (SELECT wallet, condition_id FROM activity UNION ALL "
+         f"SELECT wallet, condition_id FROM trades) {where}")
+    traded = [r[0] for r in ctx.storage.con.execute(q, wallets).fetchall() if r[0]]
+    known = set() if _mode(ctx.args) == "force" else set(ctx.storage.table("markets")["condition_id"])
+    todo = [c for c in traded if c not in known]
+    print(f"conditions traded: {len(traded)}; not stored yet: {len(todo)}")
+    mdf, tdf = g.collect_by_conditions(todo, force=_mode(ctx.args) == "force")
+    crypto = int(mdf["is_crypto"].fillna(False).sum()) if not mdf.empty else 0
+    print(f"markets fetched: {len(mdf)} (crypto: {crypto}, other: {len(mdf) - crypto}); tokens: {len(tdf)}; "
+          f"still missing: {len(set(todo) - set(mdf.get('condition_id', pd.Series(dtype=str))))}")
     return EXIT_OK
 
 
@@ -731,6 +750,9 @@ def build_parser() -> argparse.ArgumentParser:
                    "markets.slice_hours = 24, one UTC day)")
     s.add_argument("--unbounded", action="store_true", help="list without an end-date window (ascending id "
                    "order: oldest events first)")
+    s.add_argument("--from-wallets", nargs="*", default=None, metavar="WALLET",
+                   help="instead of the Crypto listing: fetch the markets these wallets traded (all stored wallets "
+                        "when none is given) that are not stored yet, any category, so PnL knows their outcomes")
     _add_mode(s)
     s.set_defaults(func=cmd_markets, network=True)
 

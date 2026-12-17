@@ -298,6 +298,16 @@ def test_reconciliation_compares_all_time_values_only_with_complete_history():
     assert only_bad["status"] == "warn" and only_bad["value"] is None                       # nothing comparable
 
 
+def test_api_realized_includes_resolved_unredeemed_positions():
+    """user-stats realized_pnl counts resolved positions that were not redeemed (its unrealized_pnl leaves them out)."""
+    summ = pd.DataFrame([{"wallet": W1, "realized_fifo": 120.0, "settlement_unredeemed_fifo": -50.0,
+                          "unrealized_fifo": -30.0, "income": 0.0, "total_pnl_fifo": 30.0, "fees": 10.0}])
+    rec = reconcile(summ, None, {W1: {"all_time_pnl": {"realized_pnl": 60.0, "unrealized_pnl": -30.0}}})
+    r = rec.set_index("computed_field")
+    assert r.loc["realized_net+unredeemed_fifo", "computed_value"] == 60.0          # 120 - 10 fees - 50 unredeemed
+    assert r["within_tolerance"].all()
+
+
 def test_fetched_history_from_run_rows():
     end = int(pd.Timestamp("2026-12-01").timestamp())
     fl = _runs([{"params_hash": "a1", "job_key": f"data:/v2/activity|user={W1}|since=180d", "endpoint": "/v2/activity",

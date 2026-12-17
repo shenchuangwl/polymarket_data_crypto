@@ -261,16 +261,7 @@ class GammaCollector:
         def store(rows: list[dict], toks: list[dict]) -> None:
             markets.extend(rows)
             tokens.extend(toks)
-            if self.storage is None or not rows:
-                return
-            mdf = pd.DataFrame(rows).drop_duplicates("condition_id", keep="last")
-            mdf = mdf[mdf["condition_id"].notna()]
-            if mdf.empty:
-                return
-            self.storage.ingest("markets", mdf, "gamma", mode="replace")
-            if toks:
-                self.storage.ingest("tokens", pd.DataFrame(toks).drop_duplicates("token_id", keep="last"), "gamma",
-                                    mode="replace")
+            self._store(rows, toks)
 
         if via == "events":
             for tag in self.clf.tag_slugs or {None}:
@@ -314,6 +305,51 @@ class GammaCollector:
         log_event(log, "crypto markets collected", markets=len(mdf), tokens=len(tdf), via=via, **stats,
                   at=datetime.now(timezone.utc).isoformat())
         return mdf, tdf
+
+    def collect_by_conditions(self, condition_ids, force: bool = False) -> tuple[pd.DataFrame, pd.DataFrame]:
+        """Markets by condition id, any category: e.g. every market a wallet traded, so the PnL ledger knows how they
+        resolved (the windowed Crypto listing only holds recent markets). Each market keeps its own classification
+        (is_crypto may be False), so Crypto-only consumers are unaffected.
+
+        One request per condition: Gamma reads repeated `condition_ids` keys, and the shared HTTP client sends lists
+        comma-joined, which Gamma answers with no markets (checked 2026-12-17). The keyset listing also returns open
+        markets only unless closed=true is sent (checked 2026-12-17), so closed markets are asked for first and open
+        ones only for the ids still not found. Requests are logged per (condition, closed), so a rerun skips the
+        ones already fetched unless force=True."""
+        ep = self.cfg.endpoint("gamma", "markets_keyset")
+        ids = list(dict.fromkeys(str(c) for c in condition_ids if c))
+        markets, tokens, found = [], [], set()
+        for closed in (True, False):
+            for cid in ids:
+                if cid in found:
+                    continue
+                for page in self.client.paginate(ep, {"condition_ids": cid, "closed": closed}, force=force):
+                    rows, toks = [], []
+                    for m in page.items:
+                        ev = (m.get("events") or [None])[0]
+                        row, tk = normalize_market(m, ev, self.clf, page.fetched_at_utc, page.archive_ref)
+                        rows.append(row)
+                        toks.extend(tk)
+                        found.add(row["condition_id"])
+                    self._store(rows, toks)
+                    markets.extend(rows)
+                    tokens.extend(toks)
+        mdf = pd.DataFrame(markets).drop_duplicates("condition_id", keep="last") if markets else pd.DataFrame()
+        tdf = pd.DataFrame(tokens).drop_duplicates("token_id", keep="last") if tokens else pd.DataFrame()
+        log_event(log, "markets by condition collected", requested=len(ids), markets=len(mdf), tokens=len(tdf))
+        return mdf, tdf
+
+    def _store(self, rows: list[dict], toks: list[dict]) -> None:
+        if self.storage is None or not rows:
+            return
+        mdf = pd.DataFrame(rows).drop_duplicates("condition_id", keep="last")
+        mdf = mdf[mdf["condition_id"].notna()]
+        if mdf.empty:
+            return
+        self.storage.ingest("markets", mdf, "gamma", mode="replace")
+        if toks:
+            self.storage.ingest("tokens", pd.DataFrame(toks).drop_duplicates("token_id", keep="last"), "gamma",
+                                mode="replace")
 
 
 _REL = re.compile(r"^(?:now)?([+-])(\d+(?:\.\d+)?)([mhdw])$")
