@@ -1,0 +1,21 @@
+# Runs due pmresearch jobs once (read-only research; no keys needed for the default jobs).
+# Install: copy both units to /etc/systemd/system/, adjust paths/User, then
+#   sudo systemctl daemon-reload && sudo systemctl enable --now pmresearch-scheduler.timer
+# Job times in config.yaml `jobs:` are UTC. On a UTC+7 machine, 00:10 UTC = 07:10 local.
+[Unit]
+Description=pmresearch scheduler tick (read-only Polymarket research)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=pmresearch
+WorkingDirectory=/opt/polymarket_v1
+# Optional credentials (empty placeholders in .env.example); never put keys in this unit file.
+EnvironmentFile=-/opt/polymarket_v1/.env
+ExecStart=/opt/polymarket_v1/.venv/bin/python -m pmresearch.scheduler --once
+Nice=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/polymarket_v1/data /opt/polymarket_v1/logs /opt/polymarket_v1/reports
+PrivateTmp=true

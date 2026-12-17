@@ -1,0 +1,518 @@
+# pmresearch configuration — READ-ONLY research toolkit for Polymarket Crypto markets.
+#
+# Every endpoint carries `verified` + `source`:
+#   verified: true  -> path/param seen in official Polymarket GitHub code (repo @ commit, see
+#                      docs/api_surface_verification.md). Still re-check docs.polymarket.com before first run.
+#   verified: false -> NOT confirmed in official code. Check against docs.polymarket.com before use.
+# Nothing here places orders or signs anything. There are no private-key settings on purpose.
+
+project:
+  name: pmresearch
+  local_tz_label: "UTC+7"
+  local_tz_offset_hours: 7          # used only for display in reports (Asia/Bangkok, no DST)
+  user_agent: "pmresearch/0.1 (read-only research client)"   # generic; no personal info
+
+storage:
+  root: ./data
+  raw_dir: ./data/raw               # gzip JSONL archive of every fetched payload
+  parquet_dir: ./data/parquet       # partitioned by table/source/date
+  duckdb_path: ./data/pmresearch.duckdb
+  reports_dir: ./reports/generated
+  logs_dir: ./logs
+  schema_sql: ./sql/schema.sql
+  book_staging_dir: ./data/staging/orderbook_snapshots   # record-books writes Parquet here; merge-books loads it
+
+http:
+  timeout_seconds: 20
+  max_retries: 5
+  backoff_base_seconds: 0.5
+  backoff_max_seconds: 30
+  jitter_fraction: 0.25
+  retry_statuses: [429, 500, 502, 503, 504]
+  honor_retry_after: true
+  max_retry_after_seconds: 120      # if server asks for longer, give up (logged) instead of sleeping
+  archive_raw: true
+  status_timeout_seconds: 6
+
+# Token buckets per endpoint group. capacity = burst, refill_per_second = sustained rate.
+# Official per-endpoint numbers were NOT found in official code (see docs/api_surface_verification.md).
+# Data API defaults are 50% of a THIRD-PARTY claim (per 10 s: general 800, trades 300, positions 200,
+# activity 200, price history 200, status 100). Treat as unverified; lower them if you see 429s.
+rate_limits:
+  default:          {capacity: 2,  refill_per_second: 2.0, verified: false, source: "conservative guess"}
+  gamma:            {capacity: 5,  refill_per_second: 5.0, verified: false, source: "no official number found; conservative guess"}
+  clob_public:      {capacity: 5,  refill_per_second: 5.0, verified: false, source: "no official number found; conservative guess"}
+  data_general:     {capacity: 40, refill_per_second: 40.0, verified: false, source: "50% of third-party claim 800/10s"}
+  data_trades:      {capacity: 15, refill_per_second: 15.0, verified: false, source: "50% of third-party claim 300/10s"}
+  data_positions:   {capacity: 10, refill_per_second: 10.0, verified: false, source: "50% of third-party claim 200/10s"}
+  data_activity:    {capacity: 10, refill_per_second: 10.0, verified: false, source: "50% of third-party claim 200/10s"}
+  data_prices:      {capacity: 10, refill_per_second: 10.0, verified: false, source: "50% of third-party claim 200/10s"}
+  data_status:      {capacity: 5,  refill_per_second: 5.0, verified: false, source: "50% of third-party claim 100/10s"}
+  binance:          {capacity: 10, refill_per_second: 5.0, verified: false, source: "conservative; Binance uses request weights"}
+  rpc:              {capacity: 5,  refill_per_second: 5.0, verified: false, source: "depends on your RPC provider"}
+  blockscout:       {capacity: 3,  refill_per_second: 2.0, verified: false, source: "conservative guess"}
+
+apis:
+  gamma:
+    base_url: https://gamma-api.polymarket.com
+    verified: true
+    source: "Polymarket/py-sdk src/polymarket/environments.py @8d7f6a7 (2026-12-15); ts-sdk environments.ts @5a38a66"
+    status_probe: {endpoint: markets_keyset, params: {limit: 1}}
+    endpoints:
+      markets_keyset:
+        path: /markets/keyset
+        rate_group: gamma
+        pagination: cursor
+        cursor_param: after_cursor
+        items_field: markets
+        next_cursor_field: next_cursor
+        page_size_param: limit
+        page_size: 100
+        verified: true
+        source: "py-sdk _internal/actions/gamma.py list_markets_spec (path /markets/keyset, response key 'markets', 'next_cursor'); default cursor_param 'after_cursor' from _internal/request.py KeysetPaginatedSpec"
+      events_keyset:
+        path: /events/keyset
+        rate_group: gamma
+        pagination: cursor
+        cursor_param: after_cursor
+        items_field: events
+        next_cursor_field: next_cursor
+        page_size_param: limit
+        page_size: 50
+        verified: true
+        source: "py-sdk _internal/actions/gamma.py list_events_spec"
+      markets_offset:
+        path: /markets
+        rate_group: gamma
+        pagination: offset
+        page_size: 100
+        verified: false
+        source: "legacy offset listing; not used by current official SDK (which uses /markets/keyset)"
+      series:
+        path: /series
+        rate_group: gamma
+        pagination: offset
+        page_size: 50
+        verified: true
+        source: "py-sdk list_series_spec (OffsetPaginatedSpec, max_page_size 50)"
+      tags:
+        path: /tags
+        rate_group: gamma
+        pagination: offset
+        page_size: 100
+        verified: true
+        source: "py-sdk list_tags_spec"
+      market_by_slug:
+        path: "/markets/slug/{slug}"
+        rate_group: gamma
+        verified: true
+        source: "py-sdk _internal/gamma_paths.py _build_entity_path"
+      event_by_slug:
+        path: "/events/slug/{slug}"
+        rate_group: gamma
+        verified: true
+        source: "py-sdk _internal/gamma_paths.py _build_entity_path"
+    # Query params confirmed in list_markets_spec / list_events_spec: closed, tag_slug (events), tag_id,
+    # end_date_min/max, start_date_min/max, title_search (events), order, ascending, condition_ids,
+    # clob_token_ids, resolution_status (inactive|active|resolved), recurrence (events).
+
+  data:
+    base_url: https://data-api.polymarket.com
+    verified: true
+    source: "py-sdk environments.py data_url @8d7f6a7"
+    api_version: v2          # v2 | v1. v2 confirmed in official py-sdk 0.10.0 (2026-09-10, "migrate data reads to the Data API v2 contract")
+    status_probe: {endpoint: trades, params: {limit: 1}}
+    v2:
+      # Envelope (confirmed, py-sdk _internal/data_envelope.py): {"data": [...], "pagination": {"has_more": bool, "next_cursor": str|null}}
+      # Cursor goes back as query param `cursor`, page size as `limit` (py-sdk dispatch.py), max 1000 for most.
+      defaults: {pagination: cursor, cursor_param: cursor, items_field: data, next_cursor_field: pagination.next_cursor,
+                 has_more_field: pagination.has_more, page_size_param: limit, page_size: 500}
+      endpoints:
+        trades:          {path: /v2/trades,          rate_group: data_trades,    max_page_size: 1000, verified: true,  source: "py-sdk actions/data.py list_trades_spec @3ceeadd"}
+        activity:        {path: /v2/activity,        rate_group: data_activity,  max_page_size: 1000, verified: true,  source: "py-sdk list_activity_spec"}
+        positions:       {path: /v2/positions,       rate_group: data_positions, max_page_size: 1000, verified: true,  source: "py-sdk list_positions_spec (status OPEN|REDEEMABLE|REDEEMABLE_LOST|MERGEABLE|CLOSED)"}
+        value:           {path: /v2/value,           rate_group: data_general,   pagination: none,    verified: true,  source: "py-sdk build_get_portfolio_value_spec"}
+        user_stats:      {path: /v2/user-stats,      rate_group: data_general,   pagination: none,    verified: true,  source: "py-sdk build_get_user_stats_spec"}
+        user_pnl:        {path: /v2/user-pnl,        rate_group: data_general,   pagination: none,    verified: true,  source: "py-sdk build_get_user_pnl_spec (interval max|all|1m|1w|1d|12h|6h, fidelity 1d|18h|12h|3h|1h)"}
+        user_volume:     {path: /v2/user-volume,     rate_group: data_general,   pagination: none,    verified: true,  source: "py-sdk build_get_user_volume_spec"}
+        holders:         {path: /v2/holders,         rate_group: data_general,   max_page_size: 1000, verified: true,  source: "py-sdk build_list_market_holders_spec (100 when include_pnl)"}
+        tokens:          {path: /v2/tokens,          rate_group: data_general,   pagination: none,    verified: true,  source: "py-sdk build_get_token_references_spec"}
+        oi:              {path: /v2/oi,              rate_group: data_general,   pagination: none,    verified: true,  source: "py-sdk get_open_interests_spec"}
+        live_volume:     {path: /v2/live-volume,     rate_group: data_general,   pagination: none,    verified: true,  source: "py-sdk build_get_event_live_volume_spec"}
+        prices_history:  {path: /v2/prices-history,  rate_group: data_prices,    max_page_size: 10000, verified: true, source: "py-sdk build_list_price_history_spec (token_id + one of interval|start|as_of; window <= 15 days)"}
+        resolutions:     {path: /v2/resolutions,     rate_group: data_general,   pagination: none,    verified: true,  source: "py-sdk build_get_resolutions_spec"}
+        leaderboard:     {path: /v2/leaderboard,     rate_group: data_general,   max_page_size: 1000, verified: true,  source: "py-sdk list_trader_leaderboard_spec (category, time_period day|week|month|all, sort_by PNL|VOLUME)"}
+        biggest_winners: {path: /v2/biggest-winners, rate_group: data_general,  max_page_size: 1000, verified: true,  source: "py-sdk build_list_biggest_winners_spec"}
+        status:          {path: /v2/status,          rate_group: data_status,    pagination: none,    verified: false, source: "third-party claim only; not in official py-sdk/ts-sdk"}
+    v1:
+      # Legacy Data API. Official ts-sdk CHANGELOG says a route "is scheduled for retirement with Data API v1".
+      # None of these paths/params appear in current official code -> all verified: false.
+      defaults: {pagination: offset, items_field: "", page_size_param: limit, offset_param: offset, page_size: 500}
+      endpoints:
+        trades:           {path: /trades,           rate_group: data_trades,    verified: false, source: "legacy; community docs / user's old notes"}
+        activity:         {path: /activity,         rate_group: data_activity,  verified: false, source: "legacy; community docs"}
+        positions:        {path: /positions,        rate_group: data_positions, verified: false, source: "legacy; community docs"}
+        closed_positions: {path: /closed-positions, rate_group: data_positions, verified: false, source: "legacy; community docs"}
+        value:            {path: /value,            rate_group: data_general,   pagination: none, verified: false, source: "legacy"}
+        holders:          {path: /holders,          rate_group: data_general,   pagination: none, verified: false, source: "legacy"}
+        leaderboard:      {path: /v1/leaderboard,   rate_group: data_general,   verified: false, source: "legacy; community docs"}
+    leaderboard:
+      category_crypto: crypto     # param `category` is confirmed; the value "crypto" is NOT (official tests use lowercase e.g. "sports"). verified: false
+      category_verified: false
+      window_map: {24h: day, 7d: week, 30d: month, all: all}   # official LeaderboardWindow = day|week|month|all
+      sort_by: PNL
+
+  clob:
+    base_url: https://clob.polymarket.com
+    verified: true
+    source: "py-sdk environments.py clob_url; clob-client-v2 src/endpoints.ts @7e4d142"
+    status_probe: {endpoint: ok, params: {}}
+    endpoints:
+      ok:              {path: /ok,               rate_group: clob_public, verified: true,  source: "clob-client-v2 src/endpoints.ts OK"}
+      time:            {path: /time,             rate_group: clob_public, verified: true,  source: "clob-client-v2 endpoints.ts TIME"}
+      book:            {path: /book,             rate_group: clob_public, verified: true,  source: "py-sdk actions/clob.py ('/book', token_id)"}
+      midpoint:        {path: /midpoint,         rate_group: clob_public, verified: true,  source: "py-sdk actions/clob.py"}
+      price:           {path: /price,            rate_group: clob_public, verified: true,  source: "py-sdk actions/clob.py (token_id, side)"}
+      spread:          {path: /spread,           rate_group: clob_public, verified: true,  source: "py-sdk actions/clob.py"}
+      last_trade_price: {path: /last-trade-price, rate_group: clob_public, verified: true, source: "py-sdk actions/clob.py"}
+      tick_size:       {path: /tick-size,        rate_group: clob_public, verified: true,  source: "py-sdk orders/market_data.py"}
+      neg_risk:        {path: /neg-risk,         rate_group: clob_public, verified: true,  source: "py-sdk orders/market_data.py"}
+      clob_market:     {path: "/clob-markets/{condition_id}", rate_group: clob_public, verified: true, source: "py-sdk orders/market_data.py (fee info under 'fd': {r, e})"}
+      markets_by_token: {path: "/markets-by-token/{token_id}", rate_group: clob_public, verified: true, source: "py-sdk orders/market_data.py"}
+      prices_history:  {path: /prices-history,   rate_group: clob_public, verified: true,  source: "clob-client-v2 endpoints.ts + types/clob.ts PriceHistoryFilterParams (market, startTs, endTs, fidelity, interval); client deprecated in favour of unified SDK which uses data /v2/prices-history"}
+      fee_rate:        {path: /fee-rate,         rate_group: clob_public, verified: false, source: "path in clob-client-v2 endpoints.ts; query params not confirmed"}
+    ws_market:
+      url: wss://ws-subscriptions-clob.polymarket.com/ws/market
+      verified: true
+      source: "py-sdk environments.py clob_market_ws_url; subscribe frame from _internal/streams/clob/market_protocol.py"
+      heartbeat_interval_seconds: 10    # py-sdk streams/clob/heartbeat.py CLOB_HEARTBEAT_INTERVAL_S (text 'PING' -> 'PONG')
+      stale_after_seconds: 30           # CLOB_HEARTBEAT_STALE_S
+      custom_feature_enabled: false
+
+  rtds:
+    ws_url: wss://ws-live-v2.polymarket.com/ws
+    verified: true
+    source: "py-sdk environments.py realtime_ws_url; ts-sdk environments.ts realtime.ws"
+    legacy_ws_url: wss://ws-live-data.polymarket.com
+    legacy_note: "Polymarket/real-time-data-client src/client.ts DEFAULT_HOST; package marked deprecated"
+
+  binance:
+    spot_base_url: https://api.binance.com
+    usdm_base_url: https://fapi.binance.com
+    verified: false
+    source: "Binance public market-data API (not re-checked in this session)"
+    status_probe: {endpoint: spot_ping, params: {}}
+    endpoints:
+      spot_ping:       {path: /api/v3/ping,      rate_group: binance, base: spot, verified: false}
+      spot_klines:     {path: /api/v3/klines,    rate_group: binance, base: spot, verified: false}
+      spot_aggtrades:  {path: /api/v3/aggTrades, rate_group: binance, base: spot, verified: false}
+      usdm_klines:     {path: /fapi/v1/klines,   rate_group: binance, base: usdm, verified: false}
+      usdm_aggtrades:  {path: /fapi/v1/aggTrades, rate_group: binance, base: usdm, verified: false}
+    symbols: [BTCUSDT, ETHUSDT, SOLUSDT, XRPUSDT]
+
+  blockscout:
+    base_url: https://polygon.blockscout.com/api/v2
+    verified: false
+    source: "public Blockscout instance for Polygon PoS; path layout not verified in this session"
+    status_probe: {endpoint: stats, params: {}}
+    endpoints:
+      stats:           {path: /stats, rate_group: blockscout, verified: false}
+      token_transfers: {path: "/addresses/{address}/token-transfers", rate_group: blockscout, verified: false,
+                        pagination: next_page_params}
+
+chain:
+  rpc_url_env: POLYGON_RPC_URL           # required for `chain` collection; read-only JSON-RPC
+  allowed_methods: [eth_chainId, eth_blockNumber, eth_getLogs, eth_getBlockByNumber]
+  chain_id: 137
+  initial_chunk_blocks: 2000
+  min_chunk_blocks: 10
+  max_chunk_blocks: 20000
+  grow_factor: 1.5
+  target_logs_per_chunk: 5000
+  decimals: {collateral: 6, ctf_token: 6}
+  contracts:
+    # --- current (V2) stack, confirmed in Polymarket/ctf-exchange-v2 README @ccc0596 and py-sdk environments.py @8d7f6a7
+    ctf:                   {address: "0x4D97DCd97eC945f40cF65F87097ACe5EA0476045", verified: true, source: "py-sdk environments.py conditional_tokens; py-clob-client config.py"}
+    pusd:                  {address: "0xC011a7E12a19f7B1f670d46F03B03f3342E82DFB", verified: true, source: "ctf-exchange-v2 README CollateralToken (proxy); CollateralToken.sol symbol()='pUSD'; py-sdk collateral_token"}
+    ctf_exchange_v2:       {address: "0xE111180000d2663C0091e4f400237545B87B996B", verified: true, source: "ctf-exchange-v2 README CTFExchangeV2; py-sdk standard_exchange"}
+    negrisk_exchange_v2:   {address: "0xe2222d279d744050d28e00520010520000310F59", verified: true, source: "ctf-exchange-v2 README NegRiskCtfExchangeV2; py-sdk neg_risk_exchange"}
+    negrisk_adapter:       {address: "0xd91E80cF2E7be2e162c6513ceD06f1dD0dA35296", verified: true, source: "py-sdk neg_risk_adapter; neg-risk-ctf-adapter addresses.json (137)"}
+    # CollateralAdapter addresses: the ctf-exchange-v2 README (data/samples/github_ctf_exchange_v2_deployed_contracts.csv,
+    # README @ccc0596) is used because CtfCollateralAdapter 0xADa10087...9718 was observed ACTIVE on-chain
+    # (PositionSplit log of a 2026-12-16 21:52:51Z fill, see the CSV's blockscout column). py-sdk environments.py
+    # @8d7f6a7 lists different adapters; they are kept as *_sdk entries so they are still excluded from wallets.
+    collateral_adapter:    {address: "0xADa100874d00e3331D00F2007a9c336a65009718", verified: true, source: "ctf-exchange-v2 README @ccc0596 CtfCollateralAdapter (data/samples CSV); observed active on-chain 2026-12-16"}
+    negrisk_collateral_adapter: {address: "0xAdA200001000ef00D07553cEE7006808F895c6F1", verified: true, source: "ctf-exchange-v2 README @ccc0596 NegRiskCtfCollateralAdapter (data/samples CSV); on-chain activity not checked"}
+    collateral_adapter_sdk: {address: "0xAdA100Db00Ca00073811820692005400218FcE1f", verified: true, source: "py-sdk environments.py collateral_adapter @8d7f6a7 (differs from README; kept for exclusion only)"}
+    negrisk_collateral_adapter_sdk: {address: "0xadA2005600Dec949baf300f4C6120000bDB6eAab", verified: true, source: "py-sdk environments.py neg_risk_collateral_adapter @8d7f6a7 (differs from README; kept for exclusion only)"}
+    pusd_impl:             {address: "0x6bBCef9f7ef3B6C592c99e0f206a0DE94Ad0925f", verified: true, source: "ctf-exchange-v2 README @ccc0596 CollateralToken (impl) (data/samples CSV)"}
+    collateral_onramp:     {address: "0x93070a847efEf7F70739046A929D47a521F5B8ee", verified: true, source: "ctf-exchange-v2 README @ccc0596 CollateralOnramp (data/samples CSV)"}
+    collateral_offramp:    {address: "0x2957922Eb93258b93368531d39fAcCA3B4dC5854", verified: true, source: "ctf-exchange-v2 README @ccc0596 CollateralOfframp (data/samples CSV)"}
+    permissioned_ramp:     {address: "0xebC2459Ec962869ca4c0bd1E06368272732BCb08", verified: true, source: "ctf-exchange-v2 README @ccc0596 PermissionedRamp (data/samples CSV)"}
+    auto_redeem_operator:  {address: "0xa1200000d0002264C9a1698e001292D00E1b00af", verified: true, source: "py-sdk environments.py"}
+    proxy_factory:         {address: "0xaB45c5A4B0c941a2F231C04C3f49182e1A254052", verified: true, source: "py-sdk environments.py wallet_derivation.proxy_factory"}
+    safe_factory:          {address: "0xaacFeEa03eb1561C4e67d661e40682Bd20E3541b", verified: true, source: "py-sdk environments.py wallet_derivation.safe_factory"}
+    # --- legacy (V1) stack, needed for historical logs
+    ctf_exchange_v1:       {address: "0x4bFb41d5B3570DeFd03C39a9A4D8dE6Bd8B8982E", verified: true, source: "ctf-exchange README (Polygon); py-clob-client config.py (archived)"}
+    negrisk_exchange_v1:   {address: "0xC5d563A36AE78145C45a50134d48A1215220f80a", verified: true, source: "neg-risk-ctf-adapter addresses.json; py-clob-client config.py"}
+    usdc_e:                {address: "0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174", verified: true, source: "py-clob-client config.py collateral (legacy V1 collateral)"}
+    usdc_native:           {address: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359", verified: false, source: "user's old notes; not found in official Polymarket repos"}
+  # Event signatures are hashed at runtime with keccak256 (no hard-coded topics). Each signature is the canonical
+  # form of an event declared in official Polymarket code (repo @ commit : path). wallet_topics = 1-based indexes of
+  # topics holding an address that identifies a trader (used by `chain --wallet`); [] = event has no such slot.
+  confirmations: 5                       # stay this many blocks behind the head
+  overlap_blocks: 200                    # refresh re-reads this many blocks below the newest covered block
+  blocks_per_day: 43200                  # ESTIMATE (~2 s blocks) used only to turn `--since 7d` into a block number
+  default_lookback_blocks: 43200
+  events:
+    # --- V2 exchange (Polymarket/ctf-exchange-v2 @ccc0596074f4dfd62c944fbca4de252893b82b4b)
+    order_filled_v2:    {signature: "OrderFilled(bytes32,address,address,uint8,uint256,uint256,uint256,uint256,bytes32,bytes32)", contracts: [ctf_exchange_v2, negrisk_exchange_v2], wallet_topics: [2, 3], verified: true, source: "Polymarket/ctf-exchange-v2 @ccc0596 src/exchange/interfaces/ITrading.sol (Side enum -> uint8); fee = fee charged to `maker`, in collateral"}
+    orders_matched_v2:  {signature: "OrdersMatched(bytes32,address,uint8,uint256,uint256,uint256)", contracts: [ctf_exchange_v2, negrisk_exchange_v2], wallet_topics: [2], verified: true, source: "Polymarket/ctf-exchange-v2 @ccc0596 src/exchange/interfaces/ITrading.sol"}
+    fee_charged_v2:     {signature: "FeeCharged(address,uint256)", contracts: [ctf_exchange_v2, negrisk_exchange_v2], wallet_topics: [], verified: true, source: "Polymarket/ctf-exchange-v2 @ccc0596 src/exchange/interfaces/IFees.sol (receiver = fee receiver, not payer)"}
+    # --- V1 exchange, historical (Polymarket/ctf-exchange @ed5c7708b7be3aa98bf5f0c6602b57cc498e2ef4)
+    order_filled_v1:    {signature: "OrderFilled(bytes32,address,address,uint256,uint256,uint256,uint256,uint256)", contracts: [ctf_exchange_v1, negrisk_exchange_v1], wallet_topics: [2, 3], verified: true, source: "Polymarket/ctf-exchange @ed5c770 src/exchange/interfaces/ITrading.sol"}
+    orders_matched_v1:  {signature: "OrdersMatched(bytes32,address,uint256,uint256,uint256,uint256)", contracts: [ctf_exchange_v1, negrisk_exchange_v1], wallet_topics: [2], verified: true, source: "Polymarket/ctf-exchange @ed5c770 src/exchange/interfaces/ITrading.sol"}
+    fee_charged_v1:     {signature: "FeeCharged(address,uint256,uint256)", contracts: [ctf_exchange_v1, negrisk_exchange_v1], wallet_topics: [], verified: true, source: "Polymarket/ctf-exchange @ed5c770 src/exchange/interfaces/IFees.sol"}
+    # --- Conditional Tokens (ERC-1155) on the CTF contract
+    transfer_single:    {signature: "TransferSingle(address,address,address,uint256,uint256)", contracts: [ctf], wallet_topics: [2, 3], verified: true, source: "Polymarket/ctf-exchange-v2 @ccc0596 src/adapters/interfaces/IConditionalTokens.sol"}
+    transfer_batch:     {signature: "TransferBatch(address,address,address,uint256[],uint256[])", contracts: [ctf], wallet_topics: [2, 3], verified: true, source: "Polymarket/ctf-exchange-v2 @ccc0596 src/adapters/interfaces/IConditionalTokens.sol"}
+    position_split:     {signature: "PositionSplit(address,address,bytes32,bytes32,uint256[],uint256)", contracts: [ctf], wallet_topics: [1], verified: true, source: "Polymarket/ctf-exchange-v2 @ccc0596 src/adapters/interfaces/IConditionalTokens.sol; Polymarket/conditional-tokens-contracts @a927b5a contracts/ConditionalTokens.sol"}
+    positions_merge:    {signature: "PositionsMerge(address,address,bytes32,bytes32,uint256[],uint256)", contracts: [ctf], wallet_topics: [1], verified: true, source: "same as position_split"}
+    payout_redemption:  {signature: "PayoutRedemption(address,address,bytes32,bytes32,uint256[],uint256)", contracts: [ctf], wallet_topics: [1], verified: true, source: "same as position_split (redeemer, collateralToken, parentCollectionId indexed)"}
+    # --- collateral ERC-20 Transfer (pUSD is CollateralToken = Solady ERC20, ctf-exchange-v2 src/collateral/CollateralToken.sol)
+    pusd_transfer:      {signature: "Transfer(address,address,uint256)", contracts: [pusd], wallet_topics: [1, 2], verified: true, source: "Polymarket/ctf-exchange-v2 @ccc0596 src/test/BaseExchangeTest.sol line 59 (ERC20 Transfer event); ERC-20 standard"}
+    erc20_transfer:     {signature: "Transfer(address,address,uint256)", contracts: [usdc_e, usdc_native], wallet_topics: [1, 2], verified: true, source: "same as pusd_transfer (Polymarket/ctf-exchange-v2 @ccc0596 src/test/BaseExchangeTest.sol line 59, ERC-20 Transfer); legacy V1 collateral (usdc_native address itself is verified:false)"}
+  # Default event set for `chain` / the chain_daily job (append-type, incremental by block)
+  default_events: [order_filled_v2, orders_matched_v2, fee_charged_v2, transfer_single, transfer_batch, position_split, positions_merge, payout_redemption, pusd_transfer]
+
+windows: [24h, 7d, 30d, 90d, 180d, all]
+
+crypto_filter:
+  gamma_tag_slugs: [crypto]          # value not verified; param tag_slug is (events keyset)
+  asset_keywords:
+    BTC: [bitcoin, btc]
+    ETH: [ethereum, eth]
+    SOL: [solana, sol]
+    XRP: [xrp]
+  updown_keywords: ["up or down", "up/down", "updown"]
+  cadence_patterns:                  # regex on slug/title -> cadence label (minutes)
+    "5m":    {regex: "(\\b|-)5m(\\b|-)|5 ?min", minutes: 5}
+    "15m":   {regex: "(\\b|-)15m(\\b|-)|15 ?min", minutes: 15}
+    "1h":    {regex: "(\\b|-)1h(\\b|-)|hourly|1 ?hour", minutes: 60}
+    "4h":    {regex: "(\\b|-)4h(\\b|-)|4 ?hour", minutes: 240}
+    "daily": {regex: "daily|on (january|february|march|april|may|june|july|august|september|october|november|december) \\d", minutes: 1440}
+
+cleaning:
+  dust_usd: 1.0
+  roundtrip_seconds: 30
+  roundtrip_price_tolerance: 0.005
+  outlier_size_quantile: 0.999
+  outlier_size_multiplier: 20
+  actions:                            # drop | flag
+    excluded_address: drop
+    missing_fields: drop
+    invalid_price: drop
+    dust: flag
+    duplicate_fill: drop
+    self_trade: flag
+    tight_roundtrip: flag
+    extreme_outlier: flag
+  # Protocol contracts are excluded from wallet analysis: every chain.contracts entry (see clean.excluded_addresses).
+  # Add further addresses here (lower/mixed case both fine).
+  extra_excluded_addresses: []
+  contract_like:
+    min_trades: 5000
+    max_abs_pnl_per_volume: 0.0005    # |pnl|/volume below this with huge trade count -> contract/MM-like
+
+pnl:
+  method: fifo                       # fifo | avg  (both are always computed; this picks the headline)
+  include_income_in_total: true      # rewards / rebates / yield count toward total (reported separately)
+  split_cost_allocation: equal       # SPLIT cost basis split equally across outcomes
+  reconciliation_tolerance_usd: 5.0
+  reconciliation_tolerance_pct: 0.02
+
+metrics:
+  timing_window_minutes: 4           # "front window" for timing_ratio (from user's notes: first 4 min of a round)
+  late_window_minutes: 2
+  price_bands: [0.0, 0.1, 0.3, 0.7, 0.9, 1.0001]
+  annualization_days: 365
+
+screening:                           # hard filters, applied before scoring
+  min_trades: 50
+  min_active_days: 3
+  min_history_days: 7
+  min_volume_usd: 1000
+  max_dominance: 0.6
+  max_drawdown_frac: 0.5             # max_drawdown / capital_deployed
+  max_roi: 100.0                     # ROI > 10,000% treated as outlier (from user's notes)
+  require_clean: true
+
+scoring:
+  preset: default
+  scale: 100
+  presets:
+    default:
+      components:
+        total_pnl:          {weight: 0.20, norm: rank}
+        roi:                {weight: 0.15, norm: rank}
+        sharpe_daily:       {weight: 0.15, norm: rank}
+        profit_factor:      {weight: 0.10, norm: cap, cap: 5.0}
+        win_rate_market:    {weight: 0.10, norm: identity}
+        consistency_weekly: {weight: 0.10, norm: identity}
+        max_drawdown_frac:  {weight: 0.10, norm: cap, cap: 1.0, direction: lower_better}
+        dominance:          {weight: 0.05, norm: identity, direction: lower_better}
+        active_days:        {weight: 0.05, norm: cap, cap: 60}
+    legacy_v1:
+      # From user's notes (route A wallet identification report):
+      # score = (bilateral_ratio/0.8)*30 + bilateral_ratio*25 + timing_ratio*15 + hold_ratio*15 + maker_ratio*15 + bonuses
+      # Each term is capped at its weight (ratio/divisor clipped to [0,1]). Missing metric -> 0 contribution (logged).
+      scale: 1
+      components:
+        bilateral_ratio_a: {metric: bilateral_ratio, weight: 30, norm: linear, divisor: 0.8, cap: 1.0}
+        bilateral_ratio_b: {metric: bilateral_ratio, weight: 25, norm: linear, divisor: 1.0, cap: 1.0}
+        timing_ratio:      {metric: timing_ratio,    weight: 15, norm: linear, divisor: 1.0, cap: 1.0}
+        hold_ratio:        {metric: hold_to_resolution_ratio, weight: 15, norm: linear, divisor: 1.0, cap: 1.0}
+        maker_ratio:       {metric: maker_ratio,     weight: 15, norm: linear, divisor: 1.0, cap: 1.0}
+      bonuses: []          # notes mention "bonuses" without definition; add e.g. {metric: total_pnl, gte: 10000, points: 5}
+      max_bonus: 10
+
+fees:
+  # Official formulas found:
+  #  power (current SDK estimate): fee = shares * rate * (p*(1-p))**exponent
+  #     py-sdk _internal/actions/orders/market.py adjust_buy_amount_for_fees @1ed8b7c; rate/exponent per market
+  #     from CLOB /clob-markets/{cid} 'fd' {r,e} or Gamma market 'feeSchedule' {rate, exponent, takerOnly, rebateRate}
+  #  legacy_min (V1 exchange contract): fee = (bps/10000) * min(p, 1-p) * shares
+  #     ctf-exchange src/exchange/libraries/CalculatorHelper.sol calculateFee
+  model: power                        # power | legacy_min | flat_bps | zero
+  use_market_fee_schedule: true       # prefer per-market rate/exponent when present in markets table
+  power: {rate: 0.0, exponent: 1.0, taker_only: true, verified: false, note: "placeholder defaults; per-market values override"}
+  legacy_min: {fee_rate_bps: 0, verified: true}
+  flat_bps: 0
+  maker_rebate_rate: 0.0              # unverified: how rebates are computed is not in official code read
+  # Dated fee schedule for the BACKTEST (power model): for a fill at time t in a market of family f the newest entry
+  # with effective_from_utc <= t whose market_family pattern (fnmatch) matches f is used; ties on the same date go to
+  # the most specific pattern. Families: crypto_updown_<asset>_<cadence> (e.g. crypto_updown_btc_5m),
+  # crypto_<asset>, other. taker_coefficient = power-model rate; maker_rebate = share of the taker fee credited to a
+  # maker fill (0 here: the tiered maker rebate needs >= $200K 30-day volume). ALL VALUES UNVERIFIED: taken from the
+  # third-party notes in data/processed/platform_changes.csv (P02, P17); check docs.polymarket.com and edit.
+  # Gamma's per-market feeSchedule is a fetch-time snapshot, so a matching dated entry wins
+  # (schedule_precedence: schedule); set `market` to prefer the per-market values when present.
+  schedule_precedence: schedule
+  schedule:
+    - {effective_from_utc: "2026-01-06T00:00:00Z", market_family: "crypto_updown_*_15m", taker_coefficient: 0.07, exponent: 1.0, maker_rebate: 0.0, verified: false, source: "platform_changes.csv P02 (third-party: 15m taker fees from 2026-01-06; coefficient 0.07 inferred from P17 'from 0.07')"}
+    - {effective_from_utc: "2026-02-13T00:00:00Z", market_family: "crypto_updown_*_5m", taker_coefficient: 0.07, exponent: 1.0, maker_rebate: 0.0, verified: false, source: "platform_changes.csv P01/P02 (5m launch 2026-02-13, dynamic fees from Feb; date approximate)"}
+    - {effective_from_utc: "2026-11-20T23:59:00Z", market_family: "crypto_updown_btc_5m", taker_coefficient: 0.05, exponent: 1.0, maker_rebate: 0.0, verified: false, source: "platform_changes.csv P17 (BTC 5m/15m 0.07 -> 0.05)"}
+    - {effective_from_utc: "2026-11-20T23:59:00Z", market_family: "crypto_updown_btc_15m", taker_coefficient: 0.05, exponent: 1.0, maker_rebate: 0.0, verified: false, source: "platform_changes.csv P17"}
+    - {effective_from_utc: "2026-11-20T23:59:00Z", market_family: "crypto_*", taker_coefficient: 0.01, exponent: 1.0, maker_rebate: 0.0, verified: false, source: "platform_changes.csv P17 (other crypto 0.07 -> 0.01)"}
+
+backtest:
+  initial_cash: 1000.0
+  latency_ms: 250                     # OUR decision-to-exchange latency (network etc.); stress adds latency_add_ms
+  # Platform taker delay ("speed bump") by effective date and market family, applied to taker orders only and kept
+  # separate from latency_ms. UNVERIFIED values from platform_changes.csv: P19 (Nex engine, crypto markets launched
+  # with a 150 ms taker delay, 2026-12-14 ~08:13 UTC) and P20 (PLANNED 150 -> 100 ms, 2026-12-18 15:00-16:00 UTC).
+  # P03 (an earlier 500 ms delay removed ~2026-02) has no known start date, so it is not modelled.
+  platform_taker_delay:
+    - {effective_from_utc: "2026-12-14T08:13:00Z", market_family: "crypto*", delay_ms: 150, verified: false, source: "platform_changes.csv P19/P20"}
+    - {effective_from_utc: "2026-12-18T16:00:00Z", market_family: "crypto*", delay_ms: 100, verified: false, source: "platform_changes.csv P20 (planned; confirm on the day)"}
+  slippage_bps_no_depth: 20
+  maker_fill_base_prob: 0.5
+  max_position_usd_per_market: 100.0
+  max_gross_usd: 1000.0
+  unresolved_mark: last_mid           # last_mid | zero  (markets still open at data end; counted and flagged)
+  mark_price: mid                     # mid | bid  (mark-to-market for the equity curve)
+  settle_after_data_end: true         # pay known outcomes after the last event (no new decisions are made then)
+  synthetic_half_spread: 0.005        # ASSUMPTION used only when replaying price history (no recorded book)
+  equity_sample_seconds: 60
+  seed: 7                             # RNG seed for the maker fill heuristic
+  allowed_event_types: [book, book_rest, price_change, last_trade_price]
+  walk_forward: {train_days: 14, test_days: 7, step_days: 7}
+  oos_fraction: 0.3
+  stress:
+    fees_x2: {fee_multiplier: 2.0}
+    latency_plus_200ms: {latency_add_ms: 200}
+    taker_delay_x2: {taker_delay_multiplier: 2.0}
+    fill_prob_half: {fill_prob_multiplier: 0.5}
+    spread_widen_2ticks: {spread_add: 0.02}
+  strategies:
+    pair_cost:
+      target_pair_cost: 0.98
+      shares_per_leg: 10
+      min_seconds_to_expiry: 60
+      max_sets_per_market: 5
+      order_type: taker               # taker | maker (maker posts at best bid; fill via queue heuristic)
+      max_slippage: 0.01              # taker limit = ask + this (price units)
+    late_favorite:
+      min_price: 0.90
+      max_price: 0.98
+      window_seconds: 120
+      shares: 10
+      max_slippage: 0.01
+  param_grid:                         # optional walk-forward parameter search (chosen on train, applied on test)
+    pair_cost: {target_pair_cost: [0.96, 0.97, 0.98, 0.99]}
+    late_favorite: {min_price: [0.85, 0.90, 0.93]}
+
+dq:                                   # data-quality thresholds (pmresearch dq)
+  max_missing_frac: 0.01
+  position_qty_tol: 1.0               # shares
+  position_qty_tol_frac: 0.01
+  min_reconcile_pass_frac: 0.8
+  min_coverage_frac: 0.95
+  max_seq_gap_frac: 0.001
+  # Data freshness: newest value of `column` per table vs now. unit: s | ms | (omitted = TIMESTAMP).
+  # Age above max_age_hours -> warn; above fail_after_hours -> fail. required: false -> an empty table passes
+  # (source not collected on this machine).
+  freshness:
+    markets:               {column: fetched_at_utc, max_age_hours: 26, fail_after_hours: 72}
+    trades:                {column: fetched_at_utc, max_age_hours: 26, fail_after_hours: 72}
+    activity:              {column: fetched_at_utc, max_age_hours: 26, fail_after_hours: 72}
+    positions:             {column: snapshot_at_utc, max_age_hours: 26, fail_after_hours: 72}
+    leaderboard_snapshots: {column: fetched_at_utc, max_age_hours: 26, fail_after_hours: 72}
+    binance_klines:        {column: open_time_ms, unit: ms, max_age_hours: 26, required: false}
+    price_history:         {column: ts_unix, unit: s, max_age_hours: 48, required: false}
+    chain_logs:            {column: fetched_at_utc, max_age_hours: 26, required: false}
+    orderbook_snapshots:   {column: recv_ts_utc, max_age_hours: 2, required: false}
+    wallet_transfers:      {column: fetched_at_utc, max_age_hours: 48, required: false}
+
+report:
+  top_n: 25
+  formats: [csv, parquet]
+
+# Incremental refresh (see src/pmresearch/incremental.py). Windows given as --since are resolved once and stored
+# in fetch_log; resumes reuse them. refresh = newest covered/stored point minus the overlap, up to now.
+incremental:
+  overlap_seconds: 3600               # trades / activity / transfers / price history
+  trades_slice_seconds: 604800        # /v2/trades has no sort param: walk 7-day slices newest -> oldest
+  activity_slice_seconds: null        # /v2/activity is requested with sort_direction=DESC (one slice)
+  markets_overlap_hours: 48           # closed markets: end_date_min = newest stored end_date - this
+  klines_overlap_bars: 2
+  price_history_slice_days: 15        # Data API v2 prices-history window limit (py-sdk) / CLOB slices
+
+phases:
+  sample_wallets: 5
+  leaderboard_max_pages: 2
+  markets_max_pages: 5
+  wallet_fetch_max_pages: 20
+
+# Scheduler (python -m pmresearch.scheduler --once|--loop). Daily data jobs use --refresh: snapshot endpoints
+# (markets open list, leaderboard, biggest winners, positions, holders, user-pnl) are re-fetched into a dated
+# snapshot each UTC day; append endpoints (trades, activity, chain logs, klines, price history, transfers) continue
+# from the newest stored point minus an overlap and are de-duplicated. `after: <job>` runs a job after each
+# successful run of another; `enabled: false` keeps a job listed but idle.
+jobs:
+  - {name: markets_daily,    args: [run-phase, "1", --refresh], at_utc: "00:10"}
+  - {name: wallets_daily,    args: [run-phase, "2", --refresh], at_utc: "00:30"}
+  - {name: winners_daily,    args: [biggest-winners, --window, 30d], at_utc: "00:40"}
+  - {name: fetch_sample,     args: [run-phase, "3", --refresh], at_utc: "01:00"}
+  - {name: user_pnl_daily,   args: [user-pnl, --sample, "5"], at_utc: "01:20"}
+  - {name: chain_daily,      args: [chain, --sample, "5", --refresh, --skip-if-unconfigured], at_utc: "01:30"}
+  - {name: klines_daily,     args: [klines, --refresh], at_utc: "01:40"}
+  - {name: prices_daily,     args: [price-history, --from-markets, "20", --refresh], at_utc: "01:50", enabled: false}
+  - {name: transfers_daily,  args: [transfers, --sample, "5", --refresh], at_utc: "01:55", enabled: false}
+  - {name: holders_daily,    args: [holders, --from-markets, "10"], at_utc: "01:58", enabled: false}
+  - {name: merge_books,      args: [merge-books], every_minutes: 60}
+  - {name: analytics,        args: [run-phase, "4"], at_utc: "02:00"}
+  - {name: scoring,          args: [run-phase, "5"], at_utc: "02:30"}
+  - {name: dq_daily,         args: [dq], after: scoring}
+  - {name: report_daily,     args: [report], after: dq_daily}
+  - {name: dq_hourly,        args: [dq], every_minutes: 60}

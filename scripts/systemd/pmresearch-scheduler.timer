@@ -1,0 +1,12 @@
+# Fires the scheduler every 5 minutes. OnCalendar uses the machine's local time zone (UTC+7 assumed here);
+# the scheduler itself decides which UTC job slots are due, so the local zone does not shift job times.
+[Unit]
+Description=pmresearch scheduler timer
+
+[Timer]
+OnCalendar=*:0/5
+Persistent=true
+RandomizedDelaySec=30
+
+[Install]
+WantedBy=timers.target

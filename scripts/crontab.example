@@ -1,0 +1,42 @@
+# pmresearch example crontab (read-only research jobs). Edit paths before use: crontab -e
+# Cron runs in the machine's local time zone. Lines below assume the machine clock is UTC+7 (e.g. Asia/Bangkok);
+# the matching UTC times are in brackets. Logs: <project>/logs/pmresearch.jsonl and the files named below.
+# Create the log directory once before installing: mkdir -p <project>/logs  (cron's `>> logs/...` fails without it).
+# DuckDB allows one writer: every line that writes the database takes /tmp/pmresearch.lock (flock, util-linux), so
+# cron never starts a second writer while one is running.
+PROJECT=/opt/polymarket_v1
+PY=/opt/polymarket_v1/.venv/bin/python
+
+# Option A: one scheduler tick every 5 minutes; it runs whatever `jobs:` in config.yaml says is due (UTC slots).
+# flock -n skips a tick while the previous one is still running (a long job such as the wallet fetch); jobs that
+# became due meanwhile run on the next tick. The systemd timer and `scheduler --loop` already run one tick at a time.
+*/5 * * * * cd $PROJECT && flock -n /tmp/pmresearch.lock $PY -m pmresearch.scheduler --once >> logs/cron_scheduler.log 2>&1
+
+# Option B: explicit lines instead of the scheduler (pick A or B, not both). Same commands as config.yaml `jobs:`.
+# --refresh: re-take today's snapshots (leaderboard top, open markets, positions) and fetch only new append-type
+# data since the newest stored point minus an overlap (de-duplicated). Without it, finished fetches are skipped.
+# biggest-winners / user-pnl / holders are daily snapshots by themselves (they have --force, no --refresh).
+# 07:10 local [00:10 UTC]  market catalogue
+# 10 7 * * *  cd $PROJECT && flock /tmp/pmresearch.lock $PY -m pmresearch run-phase 1 --refresh >> logs/cron.log 2>&1
+# 07:30 local [00:30 UTC]  leaderboard -> wallets
+# 30 7 * * *  cd $PROJECT && flock /tmp/pmresearch.lock $PY -m pmresearch run-phase 2 --refresh >> logs/cron.log 2>&1
+# 07:40 local [00:40 UTC]  biggest winners (30d)
+# 40 7 * * *  cd $PROJECT && flock /tmp/pmresearch.lock $PY -m pmresearch biggest-winners --window 30d >> logs/cron.log 2>&1
+# 08:00 local [01:00 UTC]  wallet sample fetch (resumable, incremental)
+# 0 8 * * *   cd $PROJECT && flock /tmp/pmresearch.lock $PY -m pmresearch run-phase 3 --sample 5 --refresh >> logs/cron.log 2>&1
+# 08:20 local [01:20 UTC]  /v2/user-pnl series for the sample
+# 20 8 * * *  cd $PROJECT && flock /tmp/pmresearch.lock $PY -m pmresearch user-pnl --sample 5 >> logs/cron.log 2>&1
+# 08:30 local [01:30 UTC]  chain logs for the sample (skipped when POLYGON_RPC_URL is unset), Binance klines
+# 30 8 * * *  cd $PROJECT && flock /tmp/pmresearch.lock sh -c "$PY -m pmresearch chain --sample 5 --refresh --skip-if-unconfigured; $PY -m pmresearch klines --refresh" >> logs/cron.log 2>&1
+# 08:50 local [01:50 UTC]  optional, like the `enabled: false` jobs prices_daily / transfers_daily / holders_daily
+# 50 8 * * *  cd $PROJECT && flock /tmp/pmresearch.lock sh -c "$PY -m pmresearch price-history --from-markets 20 --refresh; $PY -m pmresearch transfers --sample 5 --refresh; $PY -m pmresearch holders --from-markets 10" >> logs/cron.log 2>&1
+# 09:00 local [02:00 UTC]  ledger + metrics, score/labels, then dq and the report
+# 0 9 * * *   cd $PROJECT && flock /tmp/pmresearch.lock sh -c "$PY -m pmresearch run-phase 4 && $PY -m pmresearch run-phase 5 && $PY -m pmresearch dq && $PY -m pmresearch report" >> logs/cron.log 2>&1
+# hourly: load recorded order books into DuckDB, then the data-quality check (incl. freshness)
+# 5 * * * *   cd $PROJECT && flock /tmp/pmresearch.lock sh -c "$PY -m pmresearch merge-books; $PY -m pmresearch dq" >> logs/cron.log 2>&1
+
+# Optional, with A or B: order-book recording (the scheduler does not run it; `merge_books` / the hourly line load
+# what it records). record-books writes staged Parquet only and never opens DuckDB. Each round first refreshes the
+# open crypto markets (a short DuckDB write: skipped while another writer holds the lock), then records the 8
+# soonest-ending open markets for 280 s. Round length and market count are suggestions, not tested on live data.
+# */5 * * * * cd $PROJECT && flock -n /tmp/pmresearch_recorder.lock sh -c "flock -n /tmp/pmresearch.lock $PY -m pmresearch markets --closed open --max-pages 2 --force; $PY -m pmresearch record-books --from-markets 8 --duration 280" >> logs/cron_recorder.log 2>&1

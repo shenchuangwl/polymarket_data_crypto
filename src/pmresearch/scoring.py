@@ -1,0 +1,147 @@
+"""Explainable wallet scoring.
+
+1. Hard filters (config `screening`) are applied first; every failed rule is recorded as a reason.
+2. Each component (config `scoring.presets.<preset>.components`) records raw value, normalised value [0,1],
+   weight and contribution = normalised * weight * scale. score = sum(contributions) + bonus points.
+   Normalisation methods:
+     identity : clip(raw, 0, 1)
+     cap      : clip(raw / cap, 0, 1)
+     linear   : clip(raw / divisor, 0, cap)               (used by legacy_v1)
+     rank     : percentile rank within the scored cohort (same window), ties averaged
+   direction lower_better maps x -> 1 - x after normalisation.
+   Missing raw values contribute 0 and are noted.
+3. Preset `legacy_v1` reproduces the user's historical formula
+   score = (bilateral_ratio/0.8)*30 + bilateral_ratio*25 + timing_ratio*15 + hold_ratio*15 + maker_ratio*15 + bonuses
+   with each term capped at its weight (so the base maximum is 100) and bonuses capped by max_bonus.
+"""
+
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pandas as pd
+
+from pmresearch.config import Config
+
+
+def hard_filter_reasons(row: dict, screening: dict) -> list[str]:
+    reasons = []
+
+    def val(k):
+        v = row.get(k)
+        return None if v is None or (isinstance(v, float) and np.isnan(v)) else v
+
+    checks = [
+        ("min_trades", "trade_count", lambda v, t: v >= t, "trade_count {v} < {t}"),
+        ("min_active_days", "active_days", lambda v, t: v >= t, "active_days {v} < {t}"),
+        ("min_history_days", "history_days", lambda v, t: v >= t, "history_days {v:.1f} < {t}"),
+        ("min_volume_usd", "volume_usdc", lambda v, t: v >= t, "volume_usdc {v:.0f} < {t}"),
+        ("max_dominance", "dominance", lambda v, t: v <= t, "dominance {v:.2f} > {t}"),
+        ("max_drawdown_frac", "max_drawdown_frac", lambda v, t: v <= t, "max_drawdown_frac {v:.2f} > {t}"),
+        ("max_roi", "roi", lambda v, t: v <= t, "roi {v:.2f} > {t} (outlier)"),
+    ]
+    for key, metric, ok, msg in checks:
+        if key not in screening:
+            continue
+        t = screening[key]
+        v = val(metric)
+        if v is None:
+            if key.startswith("min_"):
+                reasons.append(f"{metric} missing (required by {key})")
+            continue
+        if not ok(v, t):
+            reasons.append(msg.format(v=v, t=t))
+    if screening.get("require_clean", False) and row.get("flag_contract_like"):
+        reasons.append("flagged contract_like")
+    return reasons
+
+
+def _normalize(series: pd.Series, spec: dict) -> pd.Series:
+    method = spec.get("norm", "identity")
+    s = series.astype(float)
+    if method == "identity":
+        out = s.clip(0, 1)
+    elif method == "cap":
+        out = (s / float(spec.get("cap", 1.0))).clip(0, 1)
+    elif method == "linear":
+        out = (s / float(spec.get("divisor", 1.0))).clip(0, float(spec.get("cap", 1.0)))
+    elif method == "rank":
+        out = s.rank(pct=True, method="average")
+    else:
+        raise ValueError(f"unknown normalisation {method}")
+    if spec.get("direction") == "lower_better":
+        out = 1 - out
+    return out
+
+
+def score_wallets(metrics: pd.DataFrame, cfg: Config, preset: str | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Returns (scores_df, components_df). Wallets failing hard filters get score NaN and passed_filters False
+    (their components are still computed for transparency, normalised within the passing cohort only)."""
+    preset = preset or cfg.get("scoring.preset", "default")
+    pcfg = cfg.get(f"scoring.presets.{preset}")
+    if pcfg is None:
+        raise KeyError(f"scoring preset {preset!r} not found")
+    scale = float(pcfg.get("scale", cfg.get("scoring.scale", 100)))
+    screening = cfg.get("screening", {}) or {}
+    now = pd.Timestamp.now(tz="UTC").tz_localize(None)
+    score_rows, comp_rows = [], []
+    for win, grp in metrics.groupby("window_name", sort=False):
+        grp = grp.copy()
+        grp["_reasons"] = [hard_filter_reasons(r, screening) for r in grp.to_dict("records")]
+        grp["_pass"] = grp["_reasons"].map(len) == 0
+        cohort = grp[grp["_pass"]] if grp["_pass"].any() else grp
+        norms = {}
+        for cname, spec in pcfg["components"].items():
+            metric = spec.get("metric", cname)
+            raw = grp[metric] if metric in grp else pd.Series(np.nan, index=grp.index)
+            if spec.get("norm") == "rank":
+                ranked = _normalize(raw.loc[cohort.index], spec)
+                n = pd.Series(np.nan, index=grp.index)
+                n.loc[cohort.index] = ranked
+                # non-cohort rows: rank against cohort values
+                rest = grp.index.difference(cohort.index)
+                if len(rest):
+                    base = raw.loc[cohort.index].dropna().values
+                    for i in rest:
+                        v = raw.loc[i]
+                        n.loc[i] = np.nan if pd.isna(v) or base.size == 0 else float((base <= v).mean())
+                        if spec.get("direction") == "lower_better" and not pd.isna(n.loc[i]):
+                            n.loc[i] = 1 - n.loc[i]
+            else:
+                n = _normalize(raw, spec)
+            norms[cname] = (metric, raw, n, float(spec["weight"]))
+        bonuses = pcfg.get("bonuses", []) or []
+        max_bonus = float(pcfg.get("max_bonus", 0) or 0)
+        for idx, r in grp.iterrows():
+            total, comps = 0.0, []
+            for cname, (metric, raw, n, wgt) in norms.items():
+                rv, nv = raw.loc[idx], n.loc[idx]
+                missing = pd.isna(nv)
+                contrib = 0.0 if missing else float(nv) * wgt * scale
+                total += contrib
+                comp = {"wallet": r["wallet"], "window_name": win, "preset": preset, "component": cname,
+                        "metric": metric, "raw_value": None if pd.isna(rv) else float(rv),
+                        "normalized_value": None if missing else float(nv), "weight": wgt,
+                        "contribution": contrib, "note": "missing -> 0" if missing else "",
+                        "computed_at_utc": now}
+                comps.append(comp)
+            bonus = 0.0
+            for b in bonuses:
+                v = r.get(b["metric"])
+                if v is not None and not pd.isna(v) and v >= b.get("gte", np.inf):
+                    bonus += float(b.get("points", 0))
+            bonus = min(bonus, max_bonus) if max_bonus else bonus
+            score = total + bonus
+            score_rows.append({"wallet": r["wallet"], "window_name": win, "preset": preset,
+                               "score": score if r["_pass"] else float("nan"), "passed_filters": bool(r["_pass"]),
+                               "filter_reasons": json.dumps(r["_reasons"]), "bonus_points": bonus,
+                               "components_json": json.dumps([{k: c[k] for k in ("component", "metric", "raw_value",
+                                                                               "normalized_value", "weight",
+                                                                               "contribution")} for c in comps]),
+                               "computed_at_utc": now, "_base": total})
+            comp_rows.extend(comps)
+    scores = pd.DataFrame(score_rows)
+    if not scores.empty:
+        scores = scores.sort_values(["window_name", "score"], ascending=[True, False]).drop(columns="_base")
+    return scores, pd.DataFrame(comp_rows)

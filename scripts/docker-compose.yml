@@ -1,0 +1,33 @@
+# Usage (from the project root):
+#   docker compose -f scripts/docker-compose.yml run --rm pmresearch status
+#   docker compose -f scripts/docker-compose.yml up -d scheduler
+# Read-only research. The image holds no secrets; optional keys come from ../.env (copy .env.example).
+services:
+  pmresearch:
+    build: {context: .., dockerfile: scripts/Dockerfile}
+    image: pmresearch:0.1.0
+    env_file: [{path: ../.env, required: false}]
+    volumes:
+      - ../data:/app/data
+      - ../logs:/app/logs
+      - ../reports:/app/reports
+      - ../config:/app/config:ro
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+  scheduler:
+    image: pmresearch:0.1.0
+    depends_on: [pmresearch]
+    entrypoint: ["python", "-m", "pmresearch.scheduler", "--loop"]
+    env_file: [{path: ../.env, required: false}]
+    volumes:
+      - ../data:/app/data
+      - ../logs:/app/logs
+      - ../reports:/app/reports
+      - ../config:/app/config:ro
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    restart: unless-stopped

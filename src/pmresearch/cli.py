@@ -1,0 +1,909 @@
+"""Command line interface: python -m pmresearch <command> [options]
+
+Read-only research toolkit. No command places orders, signs anything or connects a wallet.
+Every network command logs to logs/pmresearch.jsonl and is resumable. Fetch modes (see incremental.py):
+  (default) resume   continue unfinished fetches from fetch_log; finished windows/snapshots are skipped
+  --refresh          snapshot-type data (markets listing, leaderboard, biggest winners, positions, holders,
+                     user-pnl) is re-fetched once per UTC day into a dated snapshot; append-type data (trades,
+                     activity, chain logs, klines, price history, transfers) continues from the newest stored point
+                     minus an overlap window and is de-duplicated by table keys
+  --force            refetch everything in the window
+`record-books` writes Parquet files only (no DuckDB lock); `merge-books` loads them into DuckDB briefly.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import sys
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pandas as pd
+
+from pmresearch import __version__
+from pmresearch.config import ENV_KEYS, Config, load_config
+from pmresearch.log import get_logger, log_event, redact, setup_logging
+from pmresearch.timeutil import fmt_dual
+
+log = get_logger("cli")
+EXIT_OK, EXIT_ERR, EXIT_USAGE, EXIT_UNREACHABLE = 0, 1, 2, 3
+
+
+# ----------------------------------------------------------------------------- plumbing
+class Ctx:
+    def __init__(self, args: argparse.Namespace):
+        self.args = args
+        self.cfg: Config = load_config(args.config)
+        setup_logging(self.cfg.path_of("storage.logs_dir"), args.log_level)
+        self._storage = None
+        self._client = None
+
+    @property
+    def storage(self):
+        if self._storage is None:
+            from pmresearch.storage import Storage
+            self._storage = Storage(self.cfg)
+        return self._storage
+
+    @property
+    def client(self):
+        if self._client is None:
+            from pmresearch.http import ApiClient, RawArchive
+            from pmresearch.storage import DuckFetchLog
+            arch = RawArchive(self.cfg.path_of("storage.raw_dir")) if self.cfg.get("http.archive_raw", True) else None
+            self._client = ApiClient(self.cfg, archive=arch,
+                                     fetch_log=DuckFetchLog(self.storage))
+        return self._client
+
+    def light_client(self):
+        """ApiClient whose fetch log stays in memory: used by long-running commands that must not open DuckDB."""
+        from pmresearch.http import ApiClient, MemoryFetchLog, RawArchive
+        arch = RawArchive(self.cfg.path_of("storage.raw_dir")) if self.cfg.get("http.archive_raw", True) else None
+        self._client = ApiClient(self.cfg, archive=arch, fetch_log=MemoryFetchLog())
+        return self._client
+
+    def close(self) -> None:
+        if self._client is not None:
+            self._client.close()
+        if self._storage is not None:
+            self._storage.close()
+
+
+def _print_df(df: pd.DataFrame, n: int = 30) -> None:
+    if df is None or df.empty:
+        print("(no rows)")
+        return
+    with pd.option_context("display.max_columns", 30, "display.width", 200, "display.max_colwidth", 60):
+        print(df.head(n).to_string(index=False))
+
+
+def _mode(a: argparse.Namespace) -> str:
+    if getattr(a, "force", False):
+        return "force"
+    return "refresh" if getattr(a, "refresh", False) else "resume"
+
+
+def _wallet_args(ctx: Ctx, default_sample: int | None = None) -> list[str]:
+    a = ctx.args
+    ws = [w.lower() for w in (getattr(a, "wallet", None) or [])]
+    if ws:
+        return ws
+    n = getattr(a, "sample", None) or default_sample
+    return _sample_wallets(ctx, int(n)) if n else []
+
+
+def _sample_wallets(ctx: Ctx, n: int) -> list[str]:
+    w = ctx.storage.df("SELECT wallet FROM wallets WHERE NOT COALESCE(excluded, FALSE) "
+                       "ORDER BY leaderboard_rank NULLS LAST, leaderboard_pnl DESC NULLS LAST LIMIT ?", [n])
+    return list(w["wallet"])
+
+
+# ----------------------------------------------------------------------------- commands
+def cmd_status(ctx: Ctx) -> int:
+    cfg, a = ctx.cfg, ctx.args
+    print(f"pmresearch {__version__}  config={cfg.path}  data_api_version={cfg.data_api_version()}")
+    print("env: " + ", ".join(f"{k}={'set' if cfg.env(k) else 'unset'}" for k in ENV_KEYS))
+    db = cfg.path_of("storage.duckdb_path")
+    if db.exists():
+        try:
+            import duckdb
+            con = duckdb.connect(str(db), read_only=True)
+            tabs = [r[0] for r in con.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='main' "
+                                              "AND table_type='BASE TABLE' ORDER BY 1").fetchall()]
+            counts = {t: con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in tabs}
+            con.close()
+            print("local db: " + ", ".join(f"{k}={v}" for k, v in counts.items() if v))
+        except Exception as exc:  # noqa: BLE001
+            print(f"local db: unreadable ({type(exc).__name__}: {exc})")
+    else:
+        print(f"local db: not created yet ({db})")
+    from pmresearch.http import ApiClient
+    client = ApiClient(cfg)
+    timeout = float(a.timeout or cfg.get("http.status_timeout_seconds", 6))
+    rows, core_ok = [], True
+    for api in ("gamma", "data", "clob", "binance", "blockscout"):
+        probe = cfg.get(f"apis.{api}.status_probe")
+        if not probe:
+            continue
+        ep = cfg.endpoint(api, probe["endpoint"])
+        ok, code, err = client.probe(ep.url(), probe.get("params") or None, timeout=timeout)
+        rows.append({"api": api, "url": ep.url(), "verified": ep.verified, "reachable": ok, "http": code, "error": err[:90]})
+        if api in ("gamma", "data", "clob") and not ok:
+            core_ok = False
+    rpc = cfg.env(cfg.get("chain.rpc_url_env", "POLYGON_RPC_URL"))
+    if rpc:
+        try:
+            r = client.client.post(rpc, json={"jsonrpc": "2.0", "id": 1, "method": "eth_chainId", "params": []},
+                                   timeout=timeout)
+            res = r.json().get("result")
+            rows.append({"api": "rpc", "url": "(POLYGON_RPC_URL)", "verified": True, "reachable": res == "0x89",
+                         "http": r.status_code, "error": "" if res == "0x89" else f"chainId={res}"})
+        except Exception as exc:  # noqa: BLE001
+            rows.append({"api": "rpc", "url": "(POLYGON_RPC_URL)", "verified": True, "reachable": False, "http": None,
+                         "error": f"{type(exc).__name__}"})
+    client.close()
+    _print_df(pd.DataFrame(rows))
+    log_event(log, "status", reachable={r["api"]: r["reachable"] for r in rows})
+    if not core_ok:
+        print("\nPolymarket APIs are not reachable from this machine. Nothing was fetched. Check network / proxy "
+              "(HTTP_PROXY / HTTPS_PROXY) and run `status` again. Offline commands (pnl, metrics, score, features, "
+              "backtest, report, dq) still work on data already stored.")
+        return EXIT_UNREACHABLE
+    return EXIT_OK
+
+
+def cmd_markets(ctx: Ctx) -> int:
+    from pmresearch.collectors.gamma import GammaCollector
+    a = ctx.args
+    states = {"both": (False, True), "open": (False,), "closed": (True,)}[a.closed]
+    g = GammaCollector(ctx.cfg, ctx.client, ctx.storage)
+    mdf, tdf = g.collect_crypto_markets(states, max_pages=a.max_pages, via=a.via, mode=_mode(a))
+    print(f"crypto markets: {len(mdf)}  tokens: {len(tdf)}  (stored total: {ctx.storage.count('markets')})")
+    if not mdf.empty:
+        _print_df(mdf[[c for c in ("condition_id", "question", "crypto_asset", "cadence", "end_date", "closed") if c in mdf]], 15)
+    return EXIT_OK
+
+
+def cmd_leaderboard(ctx: Ctx) -> int:
+    from pmresearch.collectors.data_api import DataApiCollector
+    a = ctx.args
+    d = DataApiCollector(ctx.cfg, ctx.client, ctx.storage)
+    cat = None if a.category in ("", "none") else (a.category or ctx.cfg.get("apis.data.leaderboard.category_crypto"))
+    df = d.leaderboard(a.window, cat, a.sort_by, max_pages=a.max_pages, force=_mode(a) == "force")
+    if df.empty:
+        print("leaderboard returned no rows: today's snapshot is already complete (--force to refetch), or the "
+              "category value is wrong ('crypto' is unverified: try --category none)")
+        return EXIT_OK
+    w = pd.DataFrame({"wallet": df["wallet"], "discovered_via": f"leaderboard:{a.window}:{cat}",
+                      "discovered_at_utc": pd.Timestamp.now(tz="UTC").tz_localize(None), "name": df["name"],
+                      "leaderboard_pnl": df["pnl"], "leaderboard_volume": df["volume"], "leaderboard_window": a.window,
+                      "leaderboard_rank": df["rank"], "excluded": False, "excluded_reason": None})
+    w = w[w["wallet"].str.startswith("0x")].drop_duplicates("wallet")
+    from pmresearch.clean import excluded_addresses
+    excl = {x.lower() for x in excluded_addresses(ctx.cfg)}
+    w.loc[w["wallet"].isin(excl), ["excluded", "excluded_reason"]] = [True, "protocol_contract"]
+    n = ctx.storage.insert("wallets", w, mode="replace")
+    print(f"leaderboard rows: {len(df)} (snapshot {df['snapshot_date'].iloc[0]} in leaderboard_snapshots); "
+          f"wallets stored/updated: {n}")
+    _print_df(df[["rank", "wallet", "pnl", "volume", "name"]], 20)
+    return EXIT_OK
+
+
+def cmd_wallets(ctx: Ctx) -> int:
+    a = ctx.args
+    if a.add:
+        rows = pd.DataFrame({"wallet": [x.lower() for x in a.add], "discovered_via": "manual",
+                             "discovered_at_utc": pd.Timestamp.now(tz="UTC").tz_localize(None), "excluded": False})
+        ctx.storage.insert("wallets", rows, mode="ignore")
+    if a.exclude:
+        for x in a.exclude:
+            ctx.storage.con.execute("UPDATE wallets SET excluded=TRUE, excluded_reason=? WHERE wallet=?",
+                                    [a.reason or "manual", x.lower()])
+    _print_df(ctx.storage.df("SELECT * FROM wallets ORDER BY leaderboard_rank NULLS LAST LIMIT ?", [a.limit]), a.limit)
+    return EXIT_OK
+
+
+def cmd_fetch_wallet(ctx: Ctx) -> int:
+    from pmresearch.collectors.data_api import DataApiCollector
+    a = ctx.args
+    wallets = [w.lower() for w in (a.wallet or [])] or _sample_wallets(ctx, a.sample or ctx.cfg.get("phases.sample_wallets", 5))
+    if not wallets:
+        print("no wallets given and none stored; run `leaderboard` or pass addresses")
+        return EXIT_USAGE
+    d = DataApiCollector(ctx.cfg, ctx.client, ctx.storage)
+    since = None if a.since in (None, "", "all") else a.since   # the spec is anchored in fetch_log on first run
+    stats_rows = []
+    for i, w in enumerate(wallets, 1):
+        out = d.fetch_wallet(w, since=since, max_pages=a.max_pages or ctx.cfg.get("phases.wallet_fetch_max_pages"),
+                             derive_roles=a.roles, mode=_mode(a), with_user_pnl=a.user_pnl)
+        if out.get("user_stats"):
+            stats_rows.append({"wallet": w, "stats_json": json.dumps(out["user_stats"], default=str),
+                               "fetched_at_utc": pd.Timestamp.now(tz="UTC").tz_localize(None)})
+        trunc = [k for k in ("trades_window", "activity_window")
+                 if out.get(k) is not None and getattr(out[k], "truncated", False)]
+        print(f"[{i}/{len(wallets)}] {w}: trades={len(out['trades'])} activity={len(out['activity'])} "
+              f"positions={len(out['positions'])} closed={len(out['closed_positions'])}"
+              + (f"  TRUNCATED by page cap: {', '.join(t.split('_')[0] for t in trunc)} (oldest part missing; "
+                 "re-run to continue)" if trunc else "  (0 rows = already complete; --refresh for new data)"))
+    if stats_rows:
+        ctx.storage.write_parquet("user_stats", pd.DataFrame(stats_rows), "data")
+    return EXIT_OK
+
+
+def _load_user_stats(ctx: Ctx) -> dict:
+    views = ctx.storage.refresh_views()
+    if "v_user_stats" not in views:
+        return {}
+    df = ctx.storage.df("SELECT wallet, stats_json, fetched_at_utc FROM v_user_stats")
+    df = df.sort_values("fetched_at_utc").groupby("wallet").tail(1)
+    return {r["wallet"]: json.loads(r["stats_json"]) for r in df.to_dict("records")}
+
+
+def _wallet_filter(ctx: Ctx) -> tuple[str, list]:
+    ws = [w.lower() for w in (getattr(ctx.args, "wallet", None) or [])]
+    if not ws:
+        return "", []
+    return "wallet IN (" + ",".join("?" * len(ws)) + ")", ws
+
+
+def _clean_trades(ctx: Ctx) -> pd.DataFrame:
+    from pmresearch.clean import clean_trades
+    where, params = _wallet_filter(ctx)
+    trades = ctx.storage.table("trades", where, params)
+    clean, clog = clean_trades(trades, ctx.cfg)
+    if clog is not None and not clog.empty:
+        ctx.storage.insert("cleaning_log", clog, mode="append")
+    return clean if clean is not None else trades
+
+
+def _chain_fees(ctx: Ctx, act: pd.DataFrame, trades: pd.DataFrame) -> pd.DataFrame:
+    """OrderFilled fees from chain_logs for the wallets being analysed (empty when no chain data)."""
+    from pmresearch.pnl import chain_fee_rows
+    wallets = set()
+    for f in (act, trades):
+        if f is not None and not f.empty:
+            wallets |= set(f["wallet"].astype(str).str.lower())
+    if not wallets:
+        return pd.DataFrame()
+    logs = ctx.storage.table("chain_logs", "event_name IN ('order_filled_v2', 'order_filled_v1')")
+    fees = chain_fee_rows(logs, trades, act)
+    return fees[fees["wallet"].isin(wallets)] if not fees.empty else fees
+
+
+def _ledger(ctx: Ctx):
+    from pmresearch.pnl import build_events, maps_from_markets, run_ledger
+    where, params = _wallet_filter(ctx)
+    act = ctx.storage.table("activity", where, params)
+    trades = _clean_trades(ctx)
+    markets, tokens = ctx.storage.table("markets"), ctx.storage.table("tokens")
+    cond_tokens, winners = maps_from_markets(markets, tokens)
+    pos = ctx.storage.table("positions", where, params)
+    marks = {}
+    if not pos.empty:
+        p = pos.sort_values("snapshot_at_utc").groupby("token_id").tail(1)
+        marks = {str(t): float(x) for t, x in zip(p["token_id"], p["current_price"]) if x is not None and x == x}
+    events = build_events(act, trades, chain_fees=_chain_fees(ctx, act, trades))
+    res = run_ledger(events, cond_tokens, winners, marks, bool(ctx.cfg.get("pnl.include_income_in_total", True)))
+    return res, trades, markets, pos
+
+
+def cmd_pnl(ctx: Ctx) -> int:
+    from pmresearch.pnl import reconcile
+    res, _, _, pos = _ledger(ctx)
+    if res.summary.empty:
+        print("no events to process (fetch wallets first)")
+        return EXIT_OK
+    wallets = list(res.summary["wallet"])
+    ph = ",".join("?" * len(wallets))
+    if not res.ledger.empty:
+        ctx.storage.replace_where("pnl_ledger", res.ledger, f"wallet IN ({ph})", wallets)
+    pcfg = ctx.cfg.get("pnl", {}) or {}
+    rec = reconcile(res.summary, pos, _load_user_stats(ctx), pcfg.get("method", "fifo"),
+                    float(pcfg.get("reconciliation_tolerance_usd", 5.0)),
+                    float(pcfg.get("reconciliation_tolerance_pct", 0.02)))
+    if not rec.empty:
+        ctx.storage.replace_where("pnl_reconciliation", rec, f"wallet IN ({ph})", wallets)
+    m = pcfg.get("method", "fifo")
+    cols = ["wallet", f"total_pnl_{m}", f"total_pnl_gross_{m}", f"realized_{m}", f"unrealized_{m}", "income",
+            "fees", "fees_chain", "fees_api", "fee_basis", "fee_coverage", "net_external", "anomalies",
+            "unmarked_positions", "unmodeled_count"]
+    _print_df(res.summary[[c for c in cols if c in res.summary]])
+    if not rec.empty:
+        print(f"\nreconciliation within tolerance: {int(rec['within_tolerance'].sum())}/{len(rec)}")
+    return EXIT_OK
+
+
+def cmd_metrics(ctx: Ctx) -> int:
+    from pmresearch.metrics import compute_metrics
+    res, trades, markets, _ = _ledger(ctx)
+    if trades is None or trades.empty:
+        print("no trades stored")
+        return EXIT_OK
+    as_of = pd.Timestamp(ctx.args.as_of) if ctx.args.as_of else None
+    closed = ctx.storage.table("closed_positions")
+    m = compute_metrics(trades, res, markets, ctx.cfg, as_of=as_of, closed_positions=closed)
+    m["computed_at_utc"] = pd.Timestamp.now(tz="UTC").tz_localize(None)
+    ctx.storage.insert("wallet_metrics", m, mode="replace")
+    _print_df(m[["wallet", "window_name", "trade_count", "total_pnl", "roi", "max_drawdown", "dominance",
+                 "bilateral_ratio"]], 40)
+    return EXIT_OK
+
+
+def _latest_metrics(ctx: Ctx) -> pd.DataFrame:
+    return ctx.storage.df("SELECT * FROM wallet_metrics WHERE as_of_utc = (SELECT MAX(as_of_utc) FROM wallet_metrics)")
+
+
+def cmd_score(ctx: Ctx) -> int:
+    from pmresearch.scoring import score_wallets
+    m = _latest_metrics(ctx)
+    if m.empty:
+        print("no wallet_metrics; run `metrics` first")
+        return EXIT_OK
+    scores, comps = score_wallets(m, ctx.cfg, ctx.args.preset)
+    ctx.storage.insert("wallet_scores", scores, mode="replace")
+    ctx.storage.insert("wallet_score_components", comps, mode="append")
+    s = scores[scores["window_name"] == ctx.args.window] if ctx.args.window else scores
+    _print_df(s.sort_values("score", ascending=False)[["wallet", "window_name", "score", "passed_filters", "filter_reasons"]], 40)
+    return EXIT_OK
+
+
+def cmd_features(ctx: Ctx) -> int:
+    from pmresearch.features import label_all
+    m = _latest_metrics(ctx)
+    if m.empty:
+        print("no wallet_metrics; run `metrics` first")
+        return EXIT_OK
+    trades = _clean_trades(ctx)
+    markets, act = ctx.storage.table("markets"), ctx.storage.table("activity")
+    ph = ctx.storage.table("price_history")
+    kl = ctx.storage.table("binance_klines")
+    feats, labels = label_all(trades, m, ctx.cfg, markets, act, ph if not ph.empty else None,
+                              kl if not kl.empty else None, None, ctx.args.min_confidence)
+    if not labels.empty:
+        ctx.storage.insert("strategy_labels", labels, mode="append")
+    ctx.storage.write_parquet("wallet_features", feats, "derived")
+    top = labels.sort_values("confidence", ascending=False).groupby(["wallet", "window_name"]).head(1) if not labels.empty else labels
+    _print_df(top[["wallet", "window_name", "label", "confidence", "claim_type"]] if not top.empty else top, 40)
+    return EXIT_OK
+
+
+def _open_crypto_tokens(ctx: Ctx, n: int) -> list[str]:
+    """Token ids of the n soonest-ending open crypto markets, read from the markets Parquet files through an
+    in-memory DuckDB connection (the main database file is never opened, so no lock is taken)."""
+    import duckdb
+    d = ctx.cfg.path_of("storage.parquet_dir") / "markets"
+    if not d.exists() or not any(d.rglob("*.parquet")):
+        return []
+    glob = str(d / "**" / "*.parquet").replace("'", "''")
+    now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+    con = duckdb.connect(":memory:")
+    try:
+        rows = con.execute(
+            f"SELECT token_ids FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY condition_id ORDER BY fetched_at_utc "
+            f"DESC NULLS LAST) AS rn FROM read_parquet('{glob}', hive_partitioning=1, union_by_name=1)) "
+            "WHERE rn = 1 AND COALESCE(closed, FALSE) = FALSE AND COALESCE(is_crypto, FALSE) AND end_date > ? "
+            "ORDER BY end_date LIMIT ?", [now_utc, n]).fetchall()
+    finally:
+        con.close()
+    out: list[str] = []
+    for (t,) in rows:
+        out += json.loads(t) if t else []
+    return out
+
+
+def cmd_record_books(ctx: Ctx) -> int:
+    """Writes Parquet files into storage.book_staging_dir only; DuckDB is not opened (run `merge-books` later)."""
+    from pmresearch.books import stage_dir, write_stage
+    a = ctx.args
+    tokens = list(a.tokens or []) or _open_crypto_tokens(ctx, a.from_markets)
+    if not tokens:
+        print("no tokens: pass --tokens or run `markets` first")
+        return EXIT_USAGE
+    out_dir = stage_dir(ctx.cfg)
+    if a.rest:
+        from pmresearch.collectors.clob import ClobCollector
+        c = ClobCollector(ctx.cfg, ctx.light_client(), storage=None)
+        end, n = time.monotonic() + a.duration, 0
+        while True:
+            df = c.book_snapshot_rows(tokens)
+            write_stage(df, out_dir, "rest")
+            n += len(df)
+            if time.monotonic() + a.interval > end:
+                break
+            time.sleep(a.interval)
+        print(f"REST book snapshots staged: {n} -> {out_dir}  (run `merge-books` to load them into DuckDB)")
+        return EXIT_OK
+    from pmresearch.collectors.ws_recorder import WsRecorder
+    rec = WsRecorder(ctx.cfg, storage=None, out_dir=out_dir)
+    n = asyncio.run(rec.run(tokens, a.duration))
+    print(f"WS rows staged: {n} for {len(tokens)} tokens -> {out_dir}  (run `merge-books` to load them)")
+    return EXIT_OK
+
+
+def cmd_merge_books(ctx: Ctx) -> int:
+    from pmresearch.books import merge_books, stage_dir
+    res = merge_books(ctx.storage, stage_dir(ctx.cfg), keep_files=not ctx.args.delete_staged, limit=ctx.args.limit)
+    print(f"merged files: {res['files_merged']} ({res['rows']} rows); already merged: {res['files_already_merged']}; "
+          f"staging dir: {res['staging_dir']}")
+    return EXIT_OK
+
+
+# ----------------------------------------------------------------------------- extra collectors
+def cmd_chain(ctx: Ctx) -> int:
+    from pmresearch.collectors.chain import ChainCollector
+    cfg, a = ctx.cfg, ctx.args
+    env = cfg.get("chain.rpc_url_env", "POLYGON_RPC_URL")
+    if not cfg.env(env):
+        print(f"{env} is not set: chain logs need your own Polygon JSON-RPC endpoint (see .env.example). "
+              "Nothing was fetched.")
+        return EXIT_OK if a.skip_if_unconfigured else EXIT_USAGE
+    events = list(a.event or cfg.get("chain.default_events") or (cfg.get("chain.events") or {}).keys())
+    unknown = [e for e in events if e not in (cfg.get("chain.events") or {})]
+    if unknown:
+        print(f"unknown event(s) {unknown}; configured: {sorted(cfg.get('chain.events') or {})}")
+        return EXIT_USAGE
+    wallets = _wallet_args(ctx)
+    if not wallets and not a.unfiltered:
+        print("pass --wallet ADDR / --sample N (logs that involve those wallets), or --unfiltered to collect every "
+              "log of the configured contracts (very large)")
+        return EXIT_USAGE
+    c = ChainCollector(cfg, ctx.client, ctx.storage)
+    head = a.to_block if a.to_block is not None else c.block_number() - int(cfg.get("chain.confirmations", 5))
+    rows = []
+    for w in (wallets or [None]):
+        for ev in events:
+            r = c.collect_window(ev, since=a.since, to_block=head, wallet=w, mode=_mode(a), max_chunks=a.max_chunks,
+                                 with_timestamps=a.timestamps)
+            rows.append({"event": ev, "wallet": w or "(all)", "rows": r.get("rows", 0), "runs": len(r.get("runs", [])),
+                         "note": r.get("skipped") or ""})
+    _print_df(pd.DataFrame(rows), 500)
+    print(f"head block used: {head}.  Events without an indexed wallet slot (FeeCharged: receiver, not payer) are "
+          "skipped under a wallet filter; fees per order come from OrderFilled.")
+    return EXIT_OK
+
+
+def cmd_klines(ctx: Ctx) -> int:
+    from pmresearch.collectors.binance import BinanceCollector
+    a = ctx.args
+    symbols = a.symbol or list(ctx.cfg.get("apis.binance.symbols") or [])
+    b = BinanceCollector(ctx.cfg, ctx.client, ctx.storage)
+    rows = []
+    for sym in symbols:
+        df = b.klines_incremental(sym, a.interval, a.market, since=a.since, mode=_mode(a),
+                                  max_requests=a.max_requests)
+        rows.append({"symbol": sym, "market": a.market, "interval": a.interval, "rows": len(df),
+                     "last_open_utc": (pd.to_datetime(df["open_time_ms"].max(), unit="ms") if not df.empty else None)})
+    _print_df(pd.DataFrame(rows))
+    return EXIT_OK
+
+
+def cmd_price_history(ctx: Ctx) -> int:
+    from pmresearch.collectors.price_history import fetch_price_history, recent_market_tokens
+    a = ctx.args
+    tokens = list(a.token or []) or (recent_market_tokens(ctx.storage, a.from_markets) if a.from_markets else [])
+    if not tokens:
+        print("no tokens: pass --token or --from-markets N (after `markets`)")
+        return EXIT_USAGE
+    rows = [fetch_price_history(ctx.cfg, ctx.client, ctx.storage, t, a.source, a.since, _mode(a),
+                                fidelity=a.fidelity) for t in tokens]
+    _print_df(pd.DataFrame(rows), 100)
+    return EXIT_OK
+
+
+def cmd_transfers(ctx: Ctx) -> int:
+    from pmresearch.collectors.blockscout import BlockscoutCollector
+    a = ctx.args
+    wallets = _wallet_args(ctx)
+    if not wallets:
+        print("no wallets: pass addresses or --sample N")
+        return EXIT_USAGE
+    b = BlockscoutCollector(ctx.cfg, ctx.client, ctx.storage)
+    rows = []
+    for w in wallets:
+        for tt in (a.token_type or [None]):
+            df = b.token_transfers(w, tt, max_pages=a.max_pages, mode=_mode(a))
+            rows.append({"wallet": w, "token_type": tt or "(all)", "rows": len(df)})
+    _print_df(pd.DataFrame(rows), 100)
+    return EXIT_OK
+
+
+def cmd_holders(ctx: Ctx) -> int:
+    from pmresearch.collectors.data_api import DataApiCollector
+    a = ctx.args
+    conds = list(a.condition or [])
+    if not conds and a.from_markets:
+        now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+        conds = list(ctx.storage.df("SELECT condition_id FROM markets WHERE COALESCE(is_crypto, FALSE) AND "
+                                    "(start_date IS NULL OR start_date <= ?) ORDER BY end_date DESC NULLS LAST LIMIT ?",
+                                    [now_utc, a.from_markets])["condition_id"])
+    if not conds:
+        print("no conditions: pass --condition or --from-markets N (after `markets`)")
+        return EXIT_USAGE
+    d = DataApiCollector(ctx.cfg, ctx.client, ctx.storage)
+    df = d.holders(conds, include_pnl=True if a.include_pnl else None, max_pages=a.max_pages, force=a.force,
+                   min_balance=a.min_balance)
+    print(f"holder rows: {len(df)} for {len(conds)} condition(s) (holders_snapshots, dated)")
+    if not df.empty:
+        _print_df(df[["condition_id", "token_id", "wallet", "amount", "total_pnl"]], 20)
+    return EXIT_OK
+
+
+def cmd_user_pnl(ctx: Ctx) -> int:
+    from pmresearch.collectors.data_api import DataApiCollector
+    a = ctx.args
+    wallets = _wallet_args(ctx)
+    if not wallets:
+        print("no wallets: pass addresses or --sample N")
+        return EXIT_USAGE
+    d = DataApiCollector(ctx.cfg, ctx.client, ctx.storage)
+    rows = []
+    for w in wallets:
+        df = d.user_pnl(w, a.interval, a.fidelity, force=a.force)
+        last = df.sort_values("ts_unix").iloc[-1] if not df.empty else {}
+        rows.append({"wallet": w, "points": len(df), "economic_pnl": last.get("economic_pnl") if len(df) else None,
+                     "fees_paid": last.get("fees_paid") if len(df) else None,
+                     "note": "" if len(df) else "already taken today (--force) or no data"})
+    _print_df(pd.DataFrame(rows), 100)
+    return EXIT_OK
+
+
+def cmd_biggest_winners(ctx: Ctx) -> int:
+    from pmresearch.collectors.data_api import DataApiCollector
+    a = ctx.args
+    cat = None if a.category in (None, "", "none") else a.category
+    df = DataApiCollector(ctx.cfg, ctx.client, ctx.storage).biggest_winners(a.window, cat, a.max_pages, a.force)
+    print(f"biggest-winners rows: {len(df)} (biggest_winners, dated snapshot; 0 = taken today, --force to refetch)")
+    if not df.empty:
+        _print_df(df[["wallet", "pnl", "condition_id", "event_slug", "resolved_at"]], 20)
+    return EXIT_OK
+
+
+def _backtest_data(ctx: Ctx):
+    from pmresearch.backtest import build_data
+    a, bt = ctx.args, ctx.cfg.get("backtest", {}) or {}
+    st = pd.Timestamp(a.start) if a.start else None
+    en = pd.Timestamp(a.end) if a.end else None
+    q, params = "SELECT * FROM markets WHERE 1=1", []
+    if st is not None:
+        q += " AND (end_date IS NULL OR end_date >= ?)"
+        params.append(st.to_pydatetime())
+    if en is not None:
+        q += " AND (start_date IS NULL OR start_date <= ?)"
+        params.append(en.to_pydatetime())
+    if a.asset:
+        q += " AND crypto_asset = ?"
+        params.append(a.asset.upper())
+    markets = ctx.storage.df(q, params)  # survivorship guard: no filter on resolution / outcome
+    tokens = ctx.storage.table("tokens")
+    snap = ctx.storage.table("orderbook_snapshots") if a.source in ("auto", "books") else None
+    ph = ctx.storage.table("price_history") if a.source in ("auto", "history") else None
+    tape = ctx.storage.table("trades") if a.with_tape else None
+    data = build_data(markets, tokens, snap, ph, tape, float(bt.get("synthetic_half_spread", 0.005)),
+                      bt.get("allowed_event_types"))
+    s_ms = int(st.value // 1_000_000) if st is not None else None
+    e_ms = int(en.value // 1_000_000) if en is not None else None
+    return data.window(s_ms, e_ms) if (s_ms or e_ms) else data
+
+
+def cmd_backtest(ctx: Ctx) -> int:
+    from pmresearch.backtest import result_to_row, run_one, run_splits
+    from pmresearch.report import provenance, write_table
+    a = ctx.args
+    data = _backtest_data(ctx)
+    if not data.events:
+        print("no replay data: record books (`record-books`) or store price history first")
+        return EXIT_OK
+    scen = (["base", *sorted((ctx.cfg.get("backtest.stress", {}) or {}).keys())] if a.scenarios == "all"
+            else [s.strip() for s in a.scenarios.split(",")])
+    out_root = Path(a.out) if a.out else ctx.cfg.path_of("storage.reports_dir") / "backtests"
+    prov = provenance(ctx.storage, ctx.cfg, {"backtest_data_source": data.source, "markets": len(data.markets),
+                                             "events": len(data.events)})
+    rows = []
+    for strat in a.strategy:
+        for sc in scen:
+            res = run_one(ctx.cfg, data, strat, scenario=sc)
+            row = result_to_row(res, strat)
+            ctx.storage.insert("backtest_runs", pd.DataFrame([row]), mode="ignore")
+            d = out_root / f"{strat}_{sc}_{row['run_id']}"
+            write_table(res.equity, d, "equity_curve", prov)
+            write_table(res.fills, d, "trades", prov)
+            write_table(res.rejections, d, "rejections", prov)
+            (d / "metrics.json").write_text(json.dumps(res.metrics, indent=2, default=str), encoding="utf-8")
+            rows.append({"strategy": strat, "scenario": sc, **{k: res.metrics.get(k) for k in
+                         ("total_pnl", "n_fills", "fees_usdc", "slippage_usdc", "max_drawdown", "rejections",
+                          "unresolved_positions_marked", "resolved_in_window", "unresolved_in_window")}})
+        if a.splits != "none":
+            sp = run_splits(ctx.cfg, data, strat, a.splits)
+            write_table(sp, out_root, f"{strat}_{a.splits}_splits_{uuid.uuid4().hex[:8]}", prov)
+            print(f"\n{strat} {a.splits}:")
+            _print_df(sp)
+    print("SIMULATION ONLY — no orders were sent anywhere.")
+    _print_df(pd.DataFrame(rows))
+    return EXIT_OK
+
+
+def cmd_dq(ctx: Ctx) -> int:
+    from pmresearch.dq import run_dq
+    from pmresearch.report import provenance, write_table
+    t = run_dq(ctx.storage, ctx.cfg)
+    out = ctx.cfg.path_of("storage.reports_dir") / "dq"
+    write_table(t, out, f"dq_{datetime.now(timezone.utc).strftime('%Y%m%dT%H%MZ')}", provenance(ctx.storage, ctx.cfg))
+    _print_df(t[~t["scope"].astype(str).str.contains("|", regex=False)], 60)
+    counts = t["status"].value_counts().to_dict()
+    print(f"\nDQ: {counts}  (per-wallet coverage rows written to {out})")
+    return EXIT_ERR if (ctx.args.strict and counts.get("fail", 0)) else EXIT_OK
+
+
+def cmd_report(ctx: Ctx) -> int:
+    from pmresearch.dq import run_dq
+    from pmresearch.report import build_report
+    p = build_report(ctx.storage, ctx.cfg, ctx.args.out, run_dq(ctx.storage, ctx.cfg), ctx.args.window)
+    print(f"report written: {p}")
+    return EXIT_OK
+
+
+PHASES = {
+    1: ("status + crypto market catalogue", [["status"], ["markets"]]),
+    2: ("leaderboard -> candidate wallets", [["leaderboard"], ["wallets"]]),
+    3: ("fetch trades/activity/positions for the wallet sample", [["fetch-wallet"]]),
+    4: ("clean + PnL ledger + metrics + data quality", [["pnl"], ["metrics"], ["dq"]]),
+    5: ("score + strategy features/labels", [["score"], ["features"]]),
+    6: ("baseline backtests + report", [["backtest"], ["report"]]),
+}
+
+
+def cmd_run_phase(ctx: Ctx) -> int:
+    n = int(ctx.args.phase)
+    if n not in PHASES:
+        print(f"phase must be one of {sorted(PHASES)}")
+        return EXIT_USAGE
+    desc, steps = PHASES[n]
+    log_event(log, "phase start", phase=n, desc=desc)
+    print(f"== phase {n}: {desc}")
+    extra = {"leaderboard": ["--max-pages", str(ctx.cfg.get("phases.leaderboard_max_pages", 2))],
+             "markets": ["--max-pages", str(ctx.cfg.get("phases.markets_max_pages", 5))],
+             "fetch-wallet": ["--sample", str(ctx.args.sample or ctx.cfg.get("phases.sample_wallets", 5))]}
+    mode_flag = ["--force"] if ctx.args.force else (["--refresh"] if ctx.args.refresh else [])
+    for k in ("leaderboard", "markets", "fetch-wallet"):
+        extra[k] += mode_flag
+    for step in steps:
+        argv = ["--config", str(ctx.cfg.path), "--log-level", ctx.args.log_level, *step, *extra.get(step[0], [])]
+        print(f"-- {' '.join(step)}")
+        rc = main(argv, _ctx_storage=ctx)
+        if rc not in (EXIT_OK,):
+            log_event(log, "phase stopped", phase=n, step=step[0], rc=rc)
+            print(f"phase {n} stopped at `{step[0]}` (exit {rc}); fix and re-run — finished steps are not repeated")
+            return rc
+    log_event(log, "phase done", phase=n)
+    return EXIT_OK
+
+
+# ----------------------------------------------------------------------------- parser
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="pmresearch", description=(
+        "Read-only Polymarket Crypto research toolkit (no orders, no signing, no wallets). "
+        "Run `status` first; endpoints marked verified:false in config.yaml must be checked against "
+        "docs.polymarket.com before use."))
+    p.add_argument("--config", default=None, help="config.yaml path (default: config/config.yaml or $PMRESEARCH_CONFIG)")
+    p.add_argument("--log-level", default="INFO")
+    p.add_argument("--version", action="version", version=f"pmresearch {__version__}")
+    sub = p.add_subparsers(dest="command", required=True, metavar="<command>")
+
+    s = sub.add_parser("status", help="probe APIs (never raises), show env/DB state; exit 3 if unreachable")
+    s.add_argument("--timeout", type=float, default=None)
+    s.set_defaults(func=cmd_status, network=False)
+
+    s = sub.add_parser("markets", help="collect crypto markets/tokens from Gamma")
+    s.add_argument("--via", choices=["events", "markets"], default="events")
+    s.add_argument("--closed", choices=["both", "open", "closed"], default="both")
+    s.add_argument("--max-pages", type=int, default=None)
+    _add_mode(s)
+    s.set_defaults(func=cmd_markets, network=True)
+
+    s = sub.add_parser("leaderboard", help="leaderboard -> wallets table")
+    s.add_argument("--window", default="30d", choices=["24h", "7d", "30d", "all"])
+    s.add_argument("--category", default=None, help="default from config (crypto, UNVERIFIED value); 'none' = no filter")
+    s.add_argument("--sort-by", default=None)
+    s.add_argument("--max-pages", type=int, default=2)
+    _add_mode(s)
+    s.set_defaults(func=cmd_leaderboard, network=True)
+
+    s = sub.add_parser("wallets", help="list / add / exclude candidate wallets")
+    s.add_argument("--add", nargs="*")
+    s.add_argument("--exclude", nargs="*")
+    s.add_argument("--reason", default=None)
+    s.add_argument("--limit", type=int, default=50)
+    s.set_defaults(func=cmd_wallets, network=False)
+
+    s = sub.add_parser("fetch-wallet", help="trades, activity, positions, closed positions, user stats")
+    s.add_argument("wallet", nargs="*")
+    s.add_argument("--sample", type=int, default=None, help="use top-N stored wallets when no address is given")
+    s.add_argument("--since", default="180d", help="window like 30d/180d, a UTC date, or 'all'; the resolved start "
+                   "is stored on the first run and reused when resuming")
+    s.add_argument("--max-pages", type=int, default=None, help="page budget per endpoint per run (newest first)")
+    s.add_argument("--roles", action="store_true", help="infer maker/taker via taker_only (inference)")
+    s.add_argument("--user-pnl", action="store_true", help="also take today's /v2/user-pnl snapshot")
+    _add_mode(s)
+    s.set_defaults(func=cmd_fetch_wallet, network=True)
+
+    for name, fn, hlp in (("pnl", cmd_pnl, "PnL ledger (FIFO + average cost) and reconciliation"),
+                          ("metrics", cmd_metrics, "wallet metrics per window")):
+        s = sub.add_parser(name, help=hlp)
+        s.add_argument("--wallet", nargs="*")
+        if name == "metrics":
+            s.add_argument("--as-of", default=None, help="UTC timestamp; default now")
+        s.set_defaults(func=fn, network=False)
+
+    s = sub.add_parser("score", help="hard filters + weighted score (preset from config)")
+    s.add_argument("--preset", default=None, help="default | legacy_v1 | any preset in config")
+    s.add_argument("--window", default=None)
+    s.set_defaults(func=cmd_score, network=False)
+
+    s = sub.add_parser("features", help="strategy features + 16 rule-based labels (inference/hypothesis)")
+    s.add_argument("--wallet", nargs="*")
+    s.add_argument("--min-confidence", type=float, default=0.0)
+    s.set_defaults(func=cmd_features, network=False)
+
+    s = sub.add_parser("record-books", help="record CLOB order books to staged Parquet (WebSocket, or REST with "
+                       "--rest); no DuckDB lock -- load with `merge-books`")
+    s.add_argument("--tokens", nargs="*")
+    s.add_argument("--from-markets", type=int, default=4, help="soonest-ending open crypto markets to record")
+    s.add_argument("--duration", type=float, default=300.0, help="seconds")
+    s.add_argument("--rest", action="store_true")
+    s.add_argument("--interval", type=float, default=5.0, help="REST polling interval seconds")
+    s.set_defaults(func=cmd_record_books, network=True)
+
+    s = sub.add_parser("merge-books", help="load staged order-book Parquet files into DuckDB (short transactions)")
+    s.add_argument("--limit", type=int, default=None, help="merge at most N files")
+    s.add_argument("--delete-staged", action="store_true", help="delete staged files after loading (default: move "
+                   "them into data/parquet/orderbook_snapshots/)")
+    s.set_defaults(func=cmd_merge_books, network=False)
+
+    s = sub.add_parser("chain", help="Polygon eth_getLogs for V2 exchange / CTF / pUSD events (needs POLYGON_RPC_URL)")
+    s.add_argument("--event", nargs="*", help="event names from config chain.events (default: chain.default_events)")
+    s.add_argument("--wallet", nargs="*", help="only logs where these wallets sit in an indexed address slot")
+    s.add_argument("--sample", type=int, default=None, help="use top-N stored wallets")
+    s.add_argument("--unfiltered", action="store_true", help="no wallet filter (every log of the contracts)")
+    s.add_argument("--since", default=None, help="start block, -N blocks, or 7d/12h (estimated via "
+                   "chain.blocks_per_day); default chain.default_lookback_blocks; anchored on the first run")
+    s.add_argument("--to-block", type=int, default=None, help="default: head minus chain.confirmations")
+    s.add_argument("--max-chunks", type=int, default=None, help="eth_getLogs call budget per event and wallet")
+    s.add_argument("--timestamps", action="store_true", help="look up block timestamps (one call per block)")
+    s.add_argument("--skip-if-unconfigured", action="store_true", help="exit 0 when POLYGON_RPC_URL is unset")
+    _add_mode(s)
+    s.set_defaults(func=cmd_chain, network=True)
+
+    s = sub.add_parser("klines", help="Binance klines (incremental from the newest stored bar)")
+    s.add_argument("--symbol", nargs="*", help="default: apis.binance.symbols")
+    s.add_argument("--interval", default="1m")
+    s.add_argument("--market", choices=["spot", "usdm"], default="spot")
+    s.add_argument("--since", default="30d", help="used for the first run or with --force")
+    s.add_argument("--max-requests", type=int, default=None)
+    _add_mode(s)
+    s.set_defaults(func=cmd_klines, network=True)
+
+    s = sub.add_parser("price-history", help="token price history (Data API v2 or CLOB), incremental, <=15-day slices")
+    s.add_argument("--token", nargs="*")
+    s.add_argument("--from-markets", type=int, default=None, help="tokens of the N most recent crypto markets")
+    s.add_argument("--source", choices=["data", "clob"], default="data")
+    s.add_argument("--since", default="30d")
+    s.add_argument("--fidelity", type=int, default=None, help="CLOB only: minutes per point")
+    _add_mode(s)
+    s.set_defaults(func=cmd_price_history, network=True)
+
+    s = sub.add_parser("transfers", help="Blockscout token transfers of wallets -> wallet_transfers (incremental)")
+    s.add_argument("wallet", nargs="*")
+    s.add_argument("--sample", type=int, default=None)
+    s.add_argument("--token-type", nargs="*", help="e.g. ERC-20 ERC-1155 (Blockscout `type` filter)")
+    s.add_argument("--max-pages", type=int, default=5)
+    _add_mode(s)
+    s.set_defaults(func=cmd_transfers, network=True)
+
+    s = sub.add_parser("holders", help="/v2/holders per condition -> holders_snapshots (daily snapshot)")
+    s.add_argument("--condition", nargs="*")
+    s.add_argument("--from-markets", type=int, default=None, help="the N most recent crypto markets")
+    s.add_argument("--include-pnl", action="store_true", help="per-holder PnL (one condition per request)")
+    s.add_argument("--min-balance", type=float, default=None)
+    s.add_argument("--max-pages", type=int, default=1)
+    s.add_argument("--force", action="store_true")
+    s.set_defaults(func=cmd_holders, network=True)
+
+    s = sub.add_parser("user-pnl", help="/v2/user-pnl series -> user_pnl_points (daily snapshot; fees kept separate)")
+    s.add_argument("wallet", nargs="*")
+    s.add_argument("--sample", type=int, default=None)
+    s.add_argument("--interval", default="all")
+    s.add_argument("--fidelity", default="1d")
+    s.add_argument("--force", action="store_true")
+    s.set_defaults(func=cmd_user_pnl, network=True)
+
+    s = sub.add_parser("biggest-winners", help="/v2/biggest-winners -> biggest_winners (daily snapshot)")
+    s.add_argument("--window", default="30d", choices=["24h", "7d", "30d", "all"])
+    s.add_argument("--category", default=None, help="'none' or empty = all categories")
+    s.add_argument("--max-pages", type=int, default=1)
+    s.add_argument("--force", action="store_true")
+    s.set_defaults(func=cmd_biggest_winners, network=True)
+
+    s = sub.add_parser("backtest", help="replay backtest (simulation only)")
+    s.add_argument("--strategy", nargs="+", default=["pair_cost", "late_favorite"])
+    s.add_argument("--scenarios", default="all", help="'all' or comma list: base,fees_x2,latency_plus_200ms,...")
+    s.add_argument("--splits", choices=["none", "is_oos", "walk_forward"], default="is_oos")
+    s.add_argument("--source", choices=["auto", "books", "history"], default="auto")
+    s.add_argument("--with-tape", action="store_true", help="use stored trades as prints for maker fills")
+    s.add_argument("--start", default=None)
+    s.add_argument("--end", default=None)
+    s.add_argument("--asset", default=None, help="BTC / ETH / SOL / XRP")
+    s.add_argument("--out", default=None)
+    s.set_defaults(func=cmd_backtest, network=False)
+
+    s = sub.add_parser("dq", help="data-quality checks -> pass/warn/fail table")
+    s.add_argument("--strict", action="store_true", help="exit 1 when any check fails")
+    s.set_defaults(func=cmd_dq, network=False)
+
+    s = sub.add_parser("report", help="Markdown + CSV/Parquet report with provenance header")
+    s.add_argument("--window", default="30d")
+    s.add_argument("--out", default=None)
+    s.set_defaults(func=cmd_report, network=False)
+
+    s = sub.add_parser("run-phase", help="run a phase: " + "; ".join(f"{k}={v[0]}" for k, v in PHASES.items()))
+    s.add_argument("phase")
+    s.add_argument("--sample", type=int, default=None)
+    _add_mode(s)
+    s.set_defaults(func=cmd_run_phase, network=False)
+    return p
+
+
+def _add_mode(s: argparse.ArgumentParser) -> None:
+    g = s.add_mutually_exclusive_group()
+    g.add_argument("--refresh", action="store_true", help="re-take today's snapshots; continue append-type data from "
+                   "the newest stored point minus an overlap (de-duplicated)")
+    g.add_argument("--force", action="store_true", help="refetch everything in the window")
+
+
+def main(argv: list[str] | None = None, _ctx_storage: Ctx | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        ctx = Ctx(args)
+    except FileNotFoundError as exc:
+        print(f"config not found: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    if _ctx_storage is not None and _ctx_storage._storage is not None:
+        ctx._storage = _ctx_storage._storage   # share one DuckDB connection inside run-phase
+    started = datetime.now(timezone.utc)
+    log_event(log, "command start", command=args.command, at=fmt_dual(started))
+    try:
+        rc = args.func(ctx)
+    except KeyboardInterrupt:
+        print("interrupted; re-run the same command to resume")
+        rc = EXIT_ERR
+    except Exception as exc:  # noqa: BLE001 - CLI must fail gracefully
+        import httpx
+
+        from pmresearch.http import HttpError, PaginationError
+        if isinstance(exc, (httpx.HTTPError, HttpError, OSError)) and getattr(args, "network", False):
+            print(f"network error: {type(exc).__name__}: {redact(str(exc))[:300]}\n"
+                  "Progress so far is saved; re-run the same command to resume. Run `status` to check reachability.",
+                  file=sys.stderr)
+            rc = EXIT_UNREACHABLE
+        elif isinstance(exc, PaginationError):
+            print(f"pagination error: {redact(str(exc))}", file=sys.stderr)
+            rc = EXIT_ERR
+        else:
+            log.exception("command failed")
+            print(f"error: {type(exc).__name__}: {redact(str(exc))}", file=sys.stderr)
+            rc = EXIT_ERR
+    finally:
+        if _ctx_storage is None or ctx._storage is not _ctx_storage._storage:
+            ctx.close()
+        elif ctx._client is not None:
+            ctx._client.close()
+    log_event(log, "command end", command=args.command, rc=rc,
+              seconds=round((datetime.now(timezone.utc) - started).total_seconds(), 2))
+    return rc
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

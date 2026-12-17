@@ -1,0 +1,13 @@
+# 来源: https://github.com/Polymarket/ctf-exchange-v2 (README "Deployed Contracts / Polygon" 表格，官方 GitHub 仓库，非 polymarket.com)
+# 查看时间(UTC): 2026-12-16T21:58Z ; 仓库最新提交 ccc0596 "docs: security section (#98)" Apr 13, 2026 5:24 PM UTC
+# 地址原样拷贝；链上交叉验证列为本次在 polygon.blockscout.com 看到的结果
+contract,address_polygon,blockscout_check_20261216
+CollateralToken (impl),0x6bBCef9f7ef3B6C592c99e0f206a0DE94Ad0925f,未查
+CollateralToken (proxy),0xC011a7E12a19f7B1f670d46F03B03f3342E82DFB,"/api/v2/tokens: name=Polymarket USD, symbol=PUSD, decimals=6, holders_count=150131, total_supply=449731370425348"
+CollateralOnramp,0x93070a847efEf7F70739046A929D47a521F5B8ee,未查
+CollateralOfframp,0x2957922Eb93258b93368531d39fAcCA3B4dC5854,未查
+PermissionedRamp,0xebC2459Ec962869ca4c0bd1E06368272732BCb08,未查
+CtfCollateralAdapter,0xADa100874d00e3331D00F2007a9c336a65009718,"is_contract=true, verified name=CtfCollateralAdapter; 出现在 2026-12-16 21:52:51Z 成交 tx 的 PositionSplit 日志中"
+NegRiskCtfCollateralAdapter,0xAdA200001000ef00D07553cEE7006808F895c6F1,未查
+CTFExchangeV2,0xE111180000d2663C0091e4f400237545B87B996B,"verified name=CTFExchange; 2026-12-16 区块 99168300-99168322 的 CTF TransferSingle operator"
+NegRiskCtfExchangeV2,0xe2222d279d744050d28e00520010520000310F59,"verified name=CTFExchange; 2026-12-16 区块 99168320-99168322 的 CTF TransferSingle operator"
