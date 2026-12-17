@@ -266,6 +266,66 @@ def build_events(activity: pd.DataFrame | None = None, trades: pd.DataFrame | No
     return ev
 
 
+def unlisted_split_events(events: pd.DataFrame, cond_tokens: dict, tol: float = 1e-6) -> tuple[pd.DataFrame, dict]:
+    """SPLIT events the activity feed does not list, inferred from shares that were disposed of but never acquired.
+
+    Seen 2026-12-17: market-making wallets split $1 into both outcomes of a short Crypto market, sell one side and
+    redeem the rest, but /v2/activity listed 363 SPLIT rows for one such wallet across 16,141 markets. Without the
+    split the ledger books every sale and redemption against zero cost. The API's own positions price the two
+    outcomes of such a market at e.g. 0.505 + 0.495 = $1.00 a set, and its realized PnL matches a $1 split exactly.
+
+    Per wallet and market (two-outcome markets with known tokens), each token's running balance is followed in time
+    order: buys and splits add; sells, merges and the token's own redeem rows remove. The shortfall of a token is
+    the deepest its balance went below zero. When both outcomes fall short, at least min(shortfalls) complete sets
+    were acquired off the feed: one SPLIT of that many sets at $1 is inferred just before the first shortfall
+    (subtype SPLIT:inferred). A shortfall on one side only is left as it is (anomaly). Returns (events, stats)."""
+    cols = ["wallet", "ts_unix", "kind", "condition_id", "token_id", "outcome_index", "qty", "usdc", "ref_uid", "subtype"]
+    if events is None or events.empty:
+        return pd.DataFrame(columns=cols), {}
+    out, stats = [], defaultdict(lambda: defaultdict(float))
+    ev = events[events["kind"].isin(["TRADE_BUY", "TRADE_SELL", "SPLIT", "MERGE", "REDEEM"])]
+    for (w, cid), g in ev.groupby(["wallet", "condition_id"], sort=False):
+        toks = [str(t) for t in (cond_tokens.get(cid) or [])]
+        if len(toks) != 2:
+            continue
+        bal = {t: 0.0 for t in toks}
+        low = {t: 0.0 for t in toks}
+        first_short = None
+        for e in g.sort_values("ts_unix", kind="stable").to_dict("records"):
+            kind, q = e["kind"], _num(e["qty"])
+            tok = str(e["token_id"]) if e.get("token_id") else None
+            if kind == "TRADE_BUY" and tok in bal:
+                bal[tok] += q
+            elif kind == "TRADE_SELL" and tok in bal:
+                bal[tok] -= q
+            elif kind == "SPLIT":
+                for t in toks:
+                    bal[t] += q
+            elif kind == "MERGE":
+                for t in toks:
+                    bal[t] -= q
+            elif kind == "REDEEM" and tok in bal:
+                bal[tok] -= q
+            for t in toks:
+                if bal[t] < low[t] - tol:
+                    low[t] = bal[t]
+                    if first_short is None:
+                        first_short = int(e["ts_unix"])
+        short = {t: -low[t] for t in toks}
+        # min, not max: checked 2026-12-17 on 30 wallets against the API's economic_pnl, min left every wallet that
+        # already reconciled unchanged; inferring the larger shortfall (or any one-sided one) broke some of them
+        sets = min(short.values())
+        if sets > tol and first_short is not None:
+            out.append({"wallet": w, "ts_unix": first_short - 1, "kind": "SPLIT", "condition_id": cid,
+                        "token_id": None, "outcome_index": None, "qty": sets, "usdc": sets,
+                        "ref_uid": f"inferred:{cid}", "subtype": "SPLIT:inferred"})
+            stats[w]["inferred_split_markets"] += 1
+            stats[w]["inferred_split_usdc"] += sets
+        if max(short.values()) - max(sets, 0.0) > tol:
+            stats[w]["one_sided_shortfall_markets"] += 1
+    return pd.DataFrame(out, columns=cols), {k: dict(v) for k, v in stats.items()}
+
+
 # ----------------------------------------------------------------------------- ledger
 @dataclass
 class TokenBook:
@@ -326,11 +386,20 @@ def _tokens_for(condition_id, token_id, outcome_index, cond_tokens: dict) -> lis
 
 
 def run_ledger(events: pd.DataFrame, cond_tokens: dict | None = None, winners: dict | None = None,
-               marks: dict | None = None, include_income: bool = True) -> LedgerResult:
+               marks: dict | None = None, include_income: bool = True, infer_splits: bool = True) -> LedgerResult:
     """cond_tokens: condition_id -> [token_id,...]; winners: token_id -> True/False (resolved markets);
-    marks: token_id -> price for unresolved holdings."""
+    marks: token_id -> price for unresolved holdings. infer_splits: add SPLITs the feed does not list
+    (unlisted_split_events); the summary reports inferred_split_markets / inferred_split_usdc."""
     cond_tokens, winners, marks = cond_tokens or {}, winners or {}, marks or {}
     fee_info = events.attrs.get("fee_info", {}) if hasattr(events, "attrs") else {}
+    inferred: dict = {}
+    if infer_splits and cond_tokens and not events.empty:
+        extra, inferred = unlisted_split_events(events, cond_tokens)
+        if not extra.empty:
+            events = pd.concat([events, extra], ignore_index=True)
+            events["_o"] = events["kind"].map(KIND_ORDER).fillna(99)
+            events = (events.sort_values(["wallet", "ts_unix", "_o"], kind="stable").drop(columns="_o")
+                      .reset_index(drop=True))
     led, lots_out, open_rows, summaries = [], [], [], []
     groups = list(events.groupby("wallet", sort=False))
     for wallet, ev in PROGRESS.iterate(groups, "ledger wallets", detail=lambda g: g[0][:10]):
@@ -471,6 +540,8 @@ def run_ledger(events: pd.DataFrame, cond_tokens: dict | None = None, winners: d
         n_tr = fi.get("trade_events", 0.0)
         s["fee_coverage"] = (fi.get("trade_events_with_fee_info", 0.0) / n_tr) if n_tr else (1.0 if s["fees"] else 0.0)
         s["fees_unplaced"] = fi.get("fees_unplaced", 0.0)
+        for k in ("inferred_split_markets", "inferred_split_usdc", "one_sided_shortfall_markets"):
+            s[k] = (inferred.get(wallet) or {}).get(k, 0.0)
         s["holdings_value"] = holdings_value
         s["net_external"] = s["deposits"] + s["transfers_in"] - s["withdrawals"] - s["transfers_out"]
         s["anomalies"] = anomalies

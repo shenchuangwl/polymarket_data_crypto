@@ -346,6 +346,10 @@ pnl:
   method: fifo                       # fifo | avg  (both are always computed; this picks the headline)
   include_income_in_total: true      # rewards / rebates / yield count toward total (reported separately)
   split_cost_allocation: equal       # SPLIT cost basis split equally across outcomes
+  # add SPLITs that /v2/activity does not list: when both outcomes of a market were disposed of beyond what was
+  # acquired, min(shortfalls) complete sets were bought at $1 off the feed (seen for market-making wallets; checked
+  # against the API's economic_pnl on 30 wallets, see pnl.unlisted_split_events)
+  infer_unlisted_splits: true
   reconciliation_tolerance_usd: 5.0
   reconciliation_tolerance_pct: 0.02
 

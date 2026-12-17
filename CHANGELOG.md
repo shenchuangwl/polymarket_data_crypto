@@ -65,6 +65,12 @@
 - PnL 对账：API 的 `realized_pnl` 包含已结算但未赎回的持仓（其 `unrealized_pnl` 不含这部分；在一个有 166 个已结算未赎回
   亏损 token 的钱包上，本地不含这部分的未实现盈亏与 API 相差 0.45%）。现改为与本地 `realized − fees + settlement_unredeemed`
   （`realized_net+unredeemed_*`）比较。
+- **推断 activity 未列出的拆分（SPLIT）**：做市钱包在短周期 Crypto 市场里把 1 美元拆成两边各一份，卖出一边、赎回其余，
+  但 `/v2/activity` 不列出大部分拆分（一个钱包 16,141 个市场只有 363 条 SPLIT）。账本因此把卖出和赎回所得记为零成本利润
+  （例如本地 +86.5 万，API −690）。现在按市场追踪每个结果的持有量：两边卖出/赎回都超过取得时，推断一笔
+  min(两边缺口) 份、每份 1 美元的拆分（`SPLIT:inferred`），汇总里报告 `inferred_split_markets` / `inferred_split_usdc`。
+  只有一边有缺口时不推断。用 30 个钱包与 API `economic_pnl` 对比选定此规则：已对得上的钱包全部不变，8 个做市钱包的差距
+  由数千到十万以上百分比降到 3%–158%；取较大缺口或一边缺口也推断的规则会破坏原本对得上的钱包。`pnl.infer_unlisted_splits` 可关闭。
 - **activity 丢行**（影响 PnL）：
   - 没有 token 的行（MERGE、REDEEM 等）的主键不含市场：同一笔批量合并交易里，两个市场合并了相同份数时，第二行被当成重复丢掉
     （存档中实测 114 行 MERGE、约 5.2 万美元）。现在这类行的主键加入 `condition_id`；有 token 的行主键不变。

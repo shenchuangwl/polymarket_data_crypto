@@ -403,7 +403,8 @@ def _ledger(ctx: Ctx, wallets: list[str] | None = None):
         marks = {str(t): float(x) for t, x in zip(p["token_id"], p["current_price"]) if pd.notna(x)}
     events = build_events(act, trades, chain_fees=_chain_fees(ctx, act, trades))
     ctx._activity = act                       # reused by metrics for the wallets' fills
-    res = run_ledger(events, cond_tokens, winners, marks, bool(ctx.cfg.get("pnl.include_income_in_total", True)))
+    res = run_ledger(events, cond_tokens, winners, marks, bool(ctx.cfg.get("pnl.include_income_in_total", True)),
+                     bool(ctx.cfg.get("pnl.infer_unlisted_splits", True)))
     return res, trades, markets, pos
 
 

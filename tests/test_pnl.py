@@ -131,3 +131,31 @@ def test_nearest_user_stats_uses_the_api_computation_time():
     assert nearest_user_stats(snaps, t("2026-12-17 10:57"))["_as_of"].startswith("2026-12-17 11:10")
     assert nearest_user_stats([(t("2026-12-17 09:00"), {"x": 1})], t("2026-12-17 10:00"))["x"] == 1   # no api time
     assert nearest_user_stats([], None) is None
+
+
+def test_unlisted_splits_are_inferred_from_shortfalls_on_both_outcomes():
+    """A maker splits $225 into Up + Down off the feed, sells 140 Up at 0.45, redeems 84.92 Up (winner) and 225 Down
+    (loser). The feed lists no acquisition; the API's positions price the pair at 0.505 + 0.495 = $1 (2026-12-17)."""
+    rows = [activity(W1, "TRADE", T0_UNIX + 10, CID, UP, "SELL", size=140, usdc=63.0, price=0.45, oi=0),
+            {**activity(W1, "REDEEM", T0_UNIX + 300, CID, UP, None, size=84.92, usdc=84.92, oi=0), "tx_hash": "0xr1"},
+            {**activity(W1, "REDEEM", T0_UNIX + 310, CID, DOWN, None, size=225, usdc=0.0, oi=1), "tx_hash": "0xr2"}]
+    winners = {UP: True, DOWN: False}
+    ev = build_events(pd.DataFrame(rows))
+    s = run_ledger(ev, COND_TOKENS, winners, {}).summary.iloc[0]
+    assert s["inferred_split_markets"] == 1 and s["inferred_split_usdc"] == pytest.approx(224.92)
+    assert s["total_pnl_fifo"] == pytest.approx(63.0 + 84.92 - 224.92)          # not +147.92 from zero cost
+    raw = run_ledger(ev, COND_TOKENS, winners, {}, infer_splits=False).summary.iloc[0]
+    # without it: the redemption is booked at zero cost (the unmatched sale's 63 is set aside as an anomaly)
+    assert raw["total_pnl_fifo"] == pytest.approx(84.92) and raw["inferred_split_markets"] == 0
+
+
+def test_no_split_is_inferred_for_one_sided_or_fully_listed_history():
+    one_sided = [activity(W1, "TRADE", T0_UNIX + 10, CID, UP, "SELL", size=10, usdc=6.0, price=0.6, oi=0)]
+    s = run_ledger(build_events(pd.DataFrame(one_sided)), COND_TOKENS, {}, {}).summary.iloc[0]
+    assert s["inferred_split_markets"] == 0 and s["one_sided_shortfall_markets"] == 1
+    listed = [activity(W1, "SPLIT", T0_UNIX, CID, None, None, size=10, usdc=10),
+              activity(W1, "TRADE", T0_UNIX + 10, CID, UP, "SELL", size=10, usdc=6.0, price=0.6, oi=0),
+              {**activity(W1, "TRADE", T0_UNIX + 20, CID, DOWN, "SELL", size=10, usdc=4.5, price=0.45, oi=1),
+               "tx_hash": "0xs2"}]
+    s = run_ledger(build_events(pd.DataFrame(listed)), COND_TOKENS, {}, {}).summary.iloc[0]
+    assert s["inferred_split_markets"] == 0 and s["total_pnl_fifo"] == pytest.approx(0.5)
