@@ -129,3 +129,25 @@ def test_backtest_reads_crypto_markets_only(cfg):
     ctx.args = SimpleNamespace(**args, any_market=True)
     assert set(_backtest_data(ctx).markets) == {"c1", "x1"}
     st.close()
+
+
+def test_metrics_share_one_as_of_across_wallets_processed_one_by_one(cfg, tmp_path):
+    """pnl / metrics run wallet by wallet (bounded memory); every wallet's metrics must carry the same as_of, since
+    the latest metrics are selected by MAX(as_of_utc)."""
+    from pmresearch.storage import Storage
+    p = _offline_config(cfg, tmp_path)
+    st = Storage(cfg)
+    mk = pd.DataFrame([updown_market(f"c{i}", T0 + pd.Timedelta(hours=i), winner=0) for i in range(3)])
+    st.insert("markets", mk)
+    st.insert("tokens", tokens_for(mk))
+    acts = [activity(w, "TRADE", T0_UNIX + 60 * i + k, f"c{i}", f"c{i}-up", "BUY", size=10, usdc=5, price=0.5, oi=0)
+            for i in range(3) for k, w in enumerate((W1, W2))]
+    st.insert("activity", pd.DataFrame(acts))
+    st.close()
+    base = ["--config", str(p), "--log-level", "WARNING"]
+    assert main(base + ["pnl"]) == 0 and main(base + ["metrics"]) == 0
+    st = Storage(cfg)
+    m = st.df("SELECT wallet, as_of_utc FROM wallet_metrics")
+    assert m["wallet"].nunique() == 2 and m["as_of_utc"].nunique() == 1
+    assert st.df("SELECT COUNT(DISTINCT wallet) n FROM pnl_ledger").iloc[0, 0] == 2
+    st.close()

@@ -341,9 +341,10 @@ def _wallet_filter(ctx: Ctx) -> tuple[str, list]:
     return "wallet IN (" + ",".join("?" * len(ws)) + ")", ws
 
 
-def _clean_trades(ctx: Ctx) -> pd.DataFrame:
+def _clean_trades(ctx: Ctx, where: str | None = None, params: list | None = None) -> pd.DataFrame:
     from pmresearch.clean import clean_trades
-    where, params = _wallet_filter(ctx)
+    if where is None:
+        where, params = _wallet_filter(ctx)
     trades = ctx.storage.table("trades", where, params)
     clean, clog = clean_trades(trades, ctx.cfg)
     if clog is not None and not clog.empty:
@@ -365,13 +366,36 @@ def _chain_fees(ctx: Ctx, act: pd.DataFrame, trades: pd.DataFrame) -> pd.DataFra
     return fees[fees["wallet"].isin(wallets)] if not fees.empty else fees
 
 
-def _ledger(ctx: Ctx):
-    from pmresearch.pnl import build_events, maps_from_markets, run_ledger
-    where, params = _wallet_filter(ctx)
+def _wallets_to_analyse(ctx: Ctx) -> list[str]:
+    """--wallet if given, else every wallet with stored activity or trades."""
+    _, params = _wallet_filter(ctx)
+    if params:
+        return list(params)
+    rows = ctx.storage.con.execute("SELECT DISTINCT lower(wallet) FROM activity UNION "
+                                   "SELECT DISTINCT lower(wallet) FROM trades").fetchall()
+    return sorted(r[0] for r in rows if r[0])
+
+
+def _market_maps(ctx: Ctx):
+    """(markets, condition -> tokens, token -> winner), loaded once per command."""
+    if getattr(ctx, "_maps", None) is None:
+        from pmresearch.pnl import maps_from_markets
+        markets, tokens = ctx.storage.table("markets"), ctx.storage.table("tokens")
+        ctx._maps = (markets, *maps_from_markets(markets, tokens))
+    return ctx._maps
+
+
+def _ledger(ctx: Ctx, wallets: list[str] | None = None):
+    """Ledger for `wallets` (default: --wallet, else all). Commands call it one wallet at a time: the whole sample at
+    once (5M activity rows for 30 wallets on 2026-12-17) ran out of memory."""
+    from pmresearch.pnl import build_events, run_ledger
+    if wallets is None:
+        where, params = _wallet_filter(ctx)
+    else:
+        where, params = "wallet IN (" + ",".join("?" * len(wallets)) + ")", list(wallets)
     act = ctx.storage.table("activity", where, params)
-    trades = _clean_trades(ctx)
-    markets, tokens = ctx.storage.table("markets"), ctx.storage.table("tokens")
-    cond_tokens, winners = maps_from_markets(markets, tokens)
+    trades = _clean_trades(ctx, where, params)
+    markets, cond_tokens, winners = _market_maps(ctx)
     pos = ctx.storage.table("positions", where, params)
     marks = {}
     if not pos.empty:
@@ -384,31 +408,38 @@ def _ledger(ctx: Ctx):
 
 
 def cmd_pnl(ctx: Ctx) -> int:
+    from pmresearch.dq import fetched_history
     from pmresearch.pnl import reconcile
-    res, _, _, pos = _ledger(ctx)
-    if res.summary.empty:
+    wallets = _wallets_to_analyse(ctx)
+    pcfg = ctx.cfg.get("pnl", {}) or {}
+    # API figures as close as possible to the moment of the positions snapshot whose prices mark open holdings
+    near = dict(ctx.storage.con.execute("SELECT lower(wallet), MAX(snapshot_at_utc) FROM positions GROUP BY 1").fetchall())
+    stats = _load_user_stats(ctx, near)
+    history = fetched_history(ctx.storage.table("fetch_log"))
+    summaries, recs = [], []
+    for w in PROGRESS.iterate(wallets, "pnl wallets", detail=lambda x: x[:10]):
+        res, _, _, pos = _ledger(ctx, [w])                 # one wallet at a time: bounded memory
+        if res.summary.empty:
+            continue
+        if not res.ledger.empty:
+            ctx.storage.replace_where("pnl_ledger", res.ledger, "wallet = ?", [w])
+        r = reconcile(res.summary, pos, stats, pcfg.get("method", "fifo"),
+                      float(pcfg.get("reconciliation_tolerance_usd", 5.0)),
+                      float(pcfg.get("reconciliation_tolerance_pct", 0.02)), history=history)
+        if not r.empty:
+            ctx.storage.replace_where("pnl_reconciliation", r, "wallet = ?", [w])
+            recs.append(r)
+        summaries.append(res.summary)
+    if not summaries:
         print("no events to process (fetch wallets first)")
         return EXIT_OK
-    wallets = list(res.summary["wallet"])
-    ph = ",".join("?" * len(wallets))
-    if not res.ledger.empty:
-        ctx.storage.replace_where("pnl_ledger", res.ledger, f"wallet IN ({ph})", wallets)
-    pcfg = ctx.cfg.get("pnl", {}) or {}
-    from pmresearch.dq import fetched_history
-    # API figures as close as possible to the moment of the positions snapshot whose prices mark open holdings
-    near = (pos.groupby(pos["wallet"].str.lower())["snapshot_at_utc"].max().to_dict()
-            if not pos.empty and "snapshot_at_utc" in pos else {})
-    rec = reconcile(res.summary, pos, _load_user_stats(ctx, near), pcfg.get("method", "fifo"),
-                    float(pcfg.get("reconciliation_tolerance_usd", 5.0)),
-                    float(pcfg.get("reconciliation_tolerance_pct", 0.02)),
-                    history=fetched_history(ctx.storage.table("fetch_log")))
-    if not rec.empty:
-        ctx.storage.replace_where("pnl_reconciliation", rec, f"wallet IN ({ph})", wallets)
+    summary = pd.concat(summaries, ignore_index=True)
+    rec = pd.concat(recs, ignore_index=True) if recs else pd.DataFrame()
     m = pcfg.get("method", "fifo")
     cols = ["wallet", f"total_pnl_{m}", f"total_pnl_gross_{m}", f"realized_{m}", f"unrealized_{m}", "income",
             "fees", "fees_chain", "fees_api", "fee_basis", "fee_coverage", "net_external", "anomalies",
             "unmarked_positions", "unmodeled_count"]
-    _print_df(res.summary[[c for c in cols if c in res.summary]])
+    _print_df(summary[[c for c in cols if c in summary]])
     if not rec.empty:
         c = rec[rec["comparable"]]
         print(f"\nreconciliation within tolerance: {int(c['within_tolerance'].sum())}/{len(c)} comparable rows "
@@ -420,14 +451,20 @@ def cmd_pnl(ctx: Ctx) -> int:
 def cmd_metrics(ctx: Ctx) -> int:
     from pmresearch.clean import clean_trades
     from pmresearch.metrics import compute_metrics, ledger_fills
-    res, trades, markets, _ = _ledger(ctx)
-    trades, _clog = clean_trades(ledger_fills(getattr(ctx, "_activity", None), trades), ctx.cfg)
-    if trades is None or trades.empty:
+    # one as-of for every wallet: the latest metrics are selected by MAX(as_of_utc)
+    as_of = pd.Timestamp(ctx.args.as_of) if ctx.args.as_of else pd.Timestamp.now(tz="UTC").tz_localize(None)
+    parts = []
+    for w in PROGRESS.iterate(_wallets_to_analyse(ctx), "metrics wallets", detail=lambda x: x[:10]):
+        res, trades, markets, _ = _ledger(ctx, [w])        # one wallet at a time: bounded memory
+        fills, _clog = clean_trades(ledger_fills(getattr(ctx, "_activity", None), trades), ctx.cfg)
+        if fills is None or fills.empty:
+            continue
+        closed = ctx.storage.table("closed_positions", "wallet = ?", [w])
+        parts.append(compute_metrics(fills, res, markets, ctx.cfg, as_of=as_of, closed_positions=closed))
+    if not parts:
         print("no trades stored")
         return EXIT_OK
-    as_of = pd.Timestamp(ctx.args.as_of) if ctx.args.as_of else None
-    closed = ctx.storage.table("closed_positions")
-    m = compute_metrics(trades, res, markets, ctx.cfg, as_of=as_of, closed_positions=closed)
+    m = pd.concat(parts, ignore_index=True)
     m["computed_at_utc"] = pd.Timestamp.now(tz="UTC").tz_localize(None)
     ctx.storage.insert("wallet_metrics", m, mode="replace")
     _print_df(m[["wallet", "window_name", "trade_count", "total_pnl", "roi", "max_drawdown", "dominance",
@@ -464,12 +501,19 @@ def cmd_features(ctx: Ctx) -> int:
         return EXIT_OK
     from pmresearch.clean import clean_trades
     from pmresearch.metrics import ledger_fills
-    markets, act = ctx.storage.table("markets"), ctx.storage.table("activity")
-    trades, _clog = clean_trades(ledger_fills(act, _clean_trades(ctx)), ctx.cfg)
+    markets = _market_maps(ctx)[0]
     ph = ctx.storage.table("price_history")
     kl = ctx.storage.table("binance_klines")
-    feats, labels = label_all(trades, m, ctx.cfg, markets, act, ph if not ph.empty else None,
-                              kl if not kl.empty else None, None, ctx.args.min_confidence)
+    fparts, lparts = [], []
+    for w in PROGRESS.iterate(sorted(set(m["wallet"])), "feature wallets", detail=lambda x: x[:10]):
+        act = ctx.storage.table("activity", "wallet = ?", [w])          # one wallet at a time: bounded memory
+        trades, _clog = clean_trades(ledger_fills(act, _clean_trades(ctx, "wallet = ?", [w])), ctx.cfg)
+        f, lab = label_all(trades, m[m["wallet"] == w], ctx.cfg, markets, act, ph if not ph.empty else None,
+                           kl if not kl.empty else None, None, ctx.args.min_confidence)
+        fparts.append(f)
+        lparts.append(lab)
+    feats = pd.concat(fparts, ignore_index=True) if fparts else pd.DataFrame()
+    labels = pd.concat(lparts, ignore_index=True) if lparts else pd.DataFrame()
     if not labels.empty:
         ctx.storage.insert("strategy_labels", labels, mode="append")
     ctx.storage.write_parquet("wallet_features", feats, "derived")

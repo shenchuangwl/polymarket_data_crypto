@@ -43,6 +43,8 @@
 - `fetch-wallet` 某个钱包抓取失败（例如很大的钱包翻到深处时 API 返回 HTTP 503）时，不再中断整批：记下失败、保留断点，
   继续下一个钱包，最后列出失败的钱包（重跑同一命令即可续抓）；全部失败时退出码仍为 3。`pmresearch progress` 会显示
   `FAILED (exit N)`，不再把失败的运行显示为 FINISHED。
+- `pnl`、`metrics`、`features` 改为逐个钱包处理：30 个钱包共 500 万行 activity 一次性载入时进程因内存不足被系统终止。现在
+  内存取决于最大的单个钱包（实测峰值约 6.5 GB）。`metrics` 对所有钱包使用同一个 as_of 时间。
 ### 变更
 - 钱包抓取放宽：`phases.wallet_fetch_max_pages` 由 20 改为 1000（抽样中最重的钱包全部历史约 500 页 activity）；
   `incremental.trades_slice_seconds` 由 7 天改为 30 天（空分片也要花 1 页，180 天由 26 片减为 6 片）。
