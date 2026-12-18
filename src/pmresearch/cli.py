@@ -598,6 +598,109 @@ def _calibration_rules(a) -> list[tuple[float, float, float]] | None:
     return [tuple(float(x) for x in r.split(":")) for r in a.rule] if a.rule else None
 
 
+def cmd_strategy_backtest(ctx: Ctx) -> int:
+    """Replay the stage D/E rules over cached market-wide trades (pmresearch.strategy). Simulation only."""
+    from pmresearch.backtest.models import FeeModel, TakerDelayModel
+    from pmresearch.profile import _md
+    from pmresearch.strategy.params import load_params
+    from pmresearch.strategy.replay import load_markets_parquet, load_trades, run_replay, select
+    from pmresearch.strategy.report import frames, pair_breakdown, rejections, summarize
+    from pmresearch.strategy.variants import STANDARD, overrides_for
+    a = ctx.args
+    names = STANDARD if (a.variants or ["standard"]) == ["standard"] else list(a.variants)
+    params = {n: load_params(ctx.cfg, overrides_for(n), a.set) for n in names}
+    cads = set().union(*(p.cadences() for p in params.values()))
+    if not cads:
+        print("no rule is enabled in the chosen variants")
+        return EXIT_OK
+    tdir = Path(a.trades_dir) if a.trades_dir else ctx.cfg.path_of("storage.root") / "market_trades"
+    markets = load_markets_parquet(ctx.cfg.path_of("storage.parquet_dir"))
+    trades = load_trades(tdir)
+    assets = sorted(set().union(*(set(p.assets) for p in params.values())))
+    sel = select(markets, trades, a.start, a.end, cads, assets)
+    trades = trades[trades["condition_id"].isin(set(sel["condition_id"]))]
+    split_ts = pd.Timestamp(a.split).timestamp() if a.split else None
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%MZ")
+    out_dir = Path(a.out) if a.out else ctx.cfg.path_of("storage.reports_dir") / "strategy_backtest" / stamp
+    out_dir.mkdir(parents=True, exist_ok=True)
+    print(f"{len(sel)} resolved markets with trades ({', '.join(sorted(cads))}), {len(trades):,} prints; "
+          f"variants: {', '.join(names)}")
+    summaries, pairs, rejects = [], [], []
+    for name in PROGRESS.iterate(names, "variants", detail=lambda x: x):
+        p = params[name]
+        m = sel[sel["cadence"].isin(p.cadences())]
+        t = trades[trades["condition_id"].isin(set(m["condition_id"]))]
+        prog = PROGRESS.current()
+        eng = run_replay(p, m, t, FeeModel.from_config(ctx.cfg), TakerDelayModel.from_config(ctx.cfg),
+                         progress=lambda i, n: PROGRESS.step(prog, detail=f"{name} {i:,}/{n:,} events"))
+        fr = frames(eng)
+        vdir = out_dir / name
+        vdir.mkdir(exist_ok=True)
+        for k, df in fr.items():
+            if not df.empty:
+                df.to_parquet(vdir / f"{k}.parquet", index=False)
+        (vdir / "params.json").write_text(json.dumps(p.to_dict(), indent=2), encoding="utf-8")
+        sm = summarize(fr, split_ts, name)
+        summaries.append(sm)
+        pb = pair_breakdown(fr, split_ts)
+        if len(pb):
+            pairs.append(pb.assign(variant=name))
+        rj = rejections(fr)
+        if len(rj):
+            rejects.append(rj.assign(variant=name))
+        days = sorted(eng.risk.stopped_days)
+        line = sm[sm["period"] == "all"].round(4).to_dict("records") if len(sm) else []
+        print(f"{name}: {line}{'; daily stop on ' + ', '.join(days) if days else ''}")
+    summary = pd.concat(summaries, ignore_index=True) if summaries else pd.DataFrame()
+    summary.to_parquet(out_dir / "summary.parquet", index=False)
+    md = [f"# Strategy backtest ({len(sel)} markets, {a.start} to {a.end}, split {a.split or '-'})", "",
+          "Simulation over cached market-wide taker prints; method, fill model and definitions: "
+          "`pmresearch/strategy/replay.py`, `core.py`, `report.py`. Overrides: " + (", ".join(a.set or []) or "none"), "",
+          "## Summary", "", _md(summary.round(4)), ""]
+    if pairs:
+        pt = pd.concat(pairs, ignore_index=True)
+        pt.to_parquet(out_dir / "pair_breakdown.parquet", index=False)
+        md += ["## R1: completed sets vs unhedged first legs", "", _md(pt.round(4)), ""]
+    if rejects:
+        rt = pd.concat(rejects, ignore_index=True)
+        md += ["## Rejected orders (risk manager)", "", _md(rt), ""]
+    (out_dir / "report.md").write_text("\n".join(md), encoding="utf-8")
+    print(f"written: {out_dir}")
+    return EXIT_OK
+
+
+def cmd_paper(ctx: Ctx) -> int:
+    """Paper trading on live public data (pmresearch.strategy.paper): a simulated ledger, no orders, no keys."""
+    from pmresearch.backtest.models import FeeModel, TakerDelayModel
+    from pmresearch.collectors.gamma import GammaCollector
+    from pmresearch.profile import _md
+    from pmresearch.strategy.paper import PaperTrader
+    from pmresearch.strategy.params import load_params
+    from pmresearch.strategy.variants import overrides_for
+    a = ctx.args
+    params = load_params(ctx.cfg, overrides_for(a.variant), a.set)
+    if not params.cadences():
+        print("no rule is enabled (strategy.*.enabled in config, --variant or --set)")
+        return EXIT_USAGE
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%MZ")
+    out_dir = Path(a.out) if a.out else ctx.cfg.path_of("storage.reports_dir") / "paper" / stamp
+    client = ctx.light_client()
+    pt = PaperTrader(ctx.cfg, params, out_dir, GammaCollector(ctx.cfg, client, storage=None),
+                     FeeModel.from_config(ctx.cfg), TakerDelayModel.from_config(ctx.cfg), horizon_min=a.horizon_min)
+    enabled = [r for r, on in (("R1", params.pair.enabled), ("R2", params.favorite.enabled), ("R6", params.mid.enabled)) if on]
+    print(f"paper trading {', '.join(enabled)} on {', '.join(sorted(params.cadences()))} rounds of "
+          f"{', '.join(params.assets)} for {a.minutes:g} min (simulation: no orders are sent) -> {out_dir}")
+    st = asyncio.run(pt.run(a.minutes, a.settle_wait_min))
+    sm = pd.read_parquet(out_dir / "summary.parquet") if (out_dir / "summary.parquet").exists() else pd.DataFrame()
+    md = [f"# Paper trading {stamp}", "", f"Rules: {', '.join(enabled)}; overrides: {', '.join(a.set or []) or 'none'}; "
+          f"{a.minutes:g} min. Simulation only.", "", "```", json.dumps(st, indent=2), "```", "", _md(sm.round(4))]
+    (out_dir / "report.md").write_text("\n".join(md), encoding="utf-8")
+    print(json.dumps(st))
+    if len(sm):
+        _print_df(sm[["rule", "rounds_ordered", "rounds_filled", "shares", "usdc", "pnl", "cents_per_share"]], 10)
+    return EXIT_OK
+
+
 def _latest_metrics(ctx: Ctx) -> pd.DataFrame:
     return ctx.storage.df("SELECT * FROM wallet_metrics WHERE as_of_utc = (SELECT MAX(as_of_utc) FROM wallet_metrics)")
 
@@ -1169,6 +1272,29 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--trades-dir", default=None, help="Parquet cache of fetched trades (default data/market_trades)")
     s.add_argument("--out", default=None, help="output dir (default reports/generated/market_calibration/<stamp>)")
     s.set_defaults(func=cmd_market_calibration, network=True)
+
+
+    s = sub.add_parser("strategy-backtest", help="replay the stage D/E rules over cached market-wide trades "
+                                                 "(simulation only)")
+    s.add_argument("--start", default="2026-11-16", help="first market end date (UTC)")
+    s.add_argument("--end", default="2026-12-18", help="end dates before this (UTC)")
+    s.add_argument("--split", default="2026-12-10", help="markets ending from here on are in-sample (rules were set "
+                                                         "on them); earlier ones are out-of-sample; '' for none")
+    s.add_argument("--variants", nargs="*", default=None, help="standard (default), config, or names from "
+                                                               "pmresearch.strategy.variants")
+    s.add_argument("--set", nargs="*", default=None, help="parameter overrides, e.g. favorite.shares=5")
+    s.add_argument("--trades-dir", default=None, help="cached trades (default data/market_trades)")
+    s.add_argument("--out", default=None, help="output dir (default reports/generated/strategy_backtest/<stamp>)")
+    s.set_defaults(func=cmd_strategy_backtest, network=False)
+
+    s = sub.add_parser("paper", help="paper trading on live public data: simulated ledger, no orders, no keys")
+    s.add_argument("--minutes", type=float, default=60.0, help="how long to trade (then wait for settlement)")
+    s.add_argument("--variant", default="config", help="config (strategy: section) or a backtest variant name")
+    s.add_argument("--set", nargs="*", default=None, help="parameter overrides, e.g. favorite.shares=5")
+    s.add_argument("--horizon-min", type=float, default=20.0, help="track rounds ending within this many minutes")
+    s.add_argument("--settle-wait-min", type=float, default=10.0, help="after the run, wait this long for results")
+    s.add_argument("--out", default=None, help="output dir (default reports/generated/paper/<stamp>)")
+    s.set_defaults(func=cmd_paper, network=True)
 
     s = sub.add_parser("progress", help="show the progress of a running command (from logs/progress.json)")
     s.add_argument("--watch", action="store_true", help="refresh until the command ends")

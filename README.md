@@ -191,6 +191,8 @@ series 的 `recurrence`，取不到时按标题和 slug 判断，来源记在 `c
 | `merge-books` | 把暂存的订单簿装入 DuckDB（每个文件一个短事务，不重复装入） | `orderbook_snapshots` |
 | `profile` | 阶段 D：逐个钱包、逐个市场的策略画像（配对成本、两腿间隔、入场时点、各类盈亏、校准表） | `reports/generated/profiles/` |
 | `market-calibration` | 阶段 E：抽取已结算的 Crypto 涨跌盘，用全部吃单成交统计「在价格 p、距结束 t 秒买入」的胜率和边际（挂单买入 / 吃单买入，聚类标准误） | `data/market_trades/`、`reports/generated/market_calibration/` |
+| `strategy-backtest` | 用缓存的全市场成交回放阶段 D、E 的规则（R1、R2、R6 和风控），按样本内外给出每份美分、每轮均值和标准误；只模拟 | `reports/generated/strategy_backtest/` |
+| `paper` | 模拟盘：实时公开行情 + 同一套规则和成交模型，只记账、不下单、不需要密钥 | `reports/generated/paper/` |
 
 ### 抓取模式
 
