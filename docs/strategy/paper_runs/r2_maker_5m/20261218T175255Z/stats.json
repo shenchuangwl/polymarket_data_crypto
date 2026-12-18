@@ -1,0 +1,12 @@
+{
+  "messages": 448981,
+  "prints": 1771,
+  "quotes": 939562,
+  "reconnects": 5,
+  "discoveries": 5,
+  "tracked_markets": 56,
+  "settled": 4,
+  "unresolved_with_positions": 0,
+  "orders": 7,
+  "fills": 19
+}
