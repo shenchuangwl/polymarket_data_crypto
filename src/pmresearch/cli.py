@@ -475,6 +475,129 @@ def cmd_metrics(ctx: Ctx) -> int:
     return EXIT_OK
 
 
+def cmd_profile(ctx: Ctx) -> int:
+    """Stage D: strategy profile of each wallet from its full stored history (pmresearch.profile)."""
+    from pmresearch.profile import per_market, render_markdown, wallet_profile
+    from pmresearch.report import provenance, write_table
+    from pmresearch.scoring import verification_status
+    a = ctx.args
+    if a.wallet:
+        wallets = [w.lower() for w in a.wallet]
+    else:
+        scr = ctx.cfg.get("screening", {}) or {}
+        ver = verification_status(ctx.storage.table("pnl_reconciliation"), scr.get("max_pnl_gap_pct"),
+                                  float(scr.get("max_pnl_gap_usd", 0) or 0))
+        share = dict(ctx.storage.con.execute(
+            "SELECT wallet, crypto_share FROM wallet_metrics WHERE window_name = 'all' AND as_of_utc = "
+            "(SELECT MAX(as_of_utc) FROM wallet_metrics)").fetchall())
+        wallets = sorted(w for w, (ok, _) in ver.items()
+                         if ok and (share.get(w) or 0) >= float(scr.get("min_crypto_share", 0.5) or 0))
+    if not wallets:
+        print("no wallets to profile (none verified with a Crypto share above the minimum; or pass --wallet)")
+        return EXIT_OK
+    markets = _market_maps(ctx)[0]
+    mcols = ["condition_id", "question", "is_crypto", "is_updown", "cadence", "cadence_minutes", "end_date", "neg_risk",
+             "start_date", "crypto_asset", "fee_rate", "winning_outcome_index"]
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%MZ")
+    out_dir = Path(a.out) if a.out else ctx.cfg.path_of("storage.reports_dir") / "profiles" / stamp
+    prov = provenance(ctx.storage, ctx.cfg)
+    profiles = []
+    for w in PROGRESS.iterate(wallets, "profile wallets", detail=lambda x: x[:10]):
+        res, _, _, _ = _ledger(ctx, [w])
+        act = getattr(ctx, "_activity", pd.DataFrame())
+        fills = act[act["type"].astype(str).str.upper() == "TRADE"].copy() if not act.empty else act
+        if fills.empty:
+            continue
+        # taker = the fill is in the taker-only /v2/trades feed of a completed fetch (inference, see profile.py)
+        tk = ctx.storage.df("SELECT DISTINCT tx_hash, token_id, upper(side) AS side FROM trades WHERE wallet = ?", [w])
+        keys = set(zip(tk["tx_hash"], tk["token_id"].astype(str), tk["side"]))
+        fills["taker"] = [(t, str(k), str(sd).upper()) in keys
+                          for t, k, sd in zip(fills["tx_hash"], fills["token_id"], fills["side"])]
+        mk = markets[markets["condition_id"].isin(set(fills["condition_id"]))][[c for c in mcols if c in markets]]
+        pm = per_market(fills, res.ledger, res.open_positions, mk)
+        summ = res.summary.iloc[0].to_dict() if not res.summary.empty else {}
+        prof = wallet_profile(w, pm, fills, summ)
+        profiles.append(prof)
+        write_table(pm.assign(wallet=w), out_dir, f"markets_{w[:10]}", prov, ["parquet"])
+        print(f"{w}: {prof['markets']} markets, main by volume {prof.get('main_bucket_by_volume')}, "
+              f"main by PnL {prof.get('main_bucket_by_pnl')}, PnL over markets {prof.get('pnl_markets', 0):,.0f}")
+    (out_dir / "profiles.json").write_text(json.dumps(profiles, indent=2, default=str), encoding="utf-8")
+    (out_dir / "profiles.md").write_text(render_markdown(profiles), encoding="utf-8")
+    print(f"profiles written: {out_dir}")
+    return EXIT_OK
+
+
+def cmd_market_calibration(ctx: Ctx) -> int:
+    """Stage E check: edge of buying at price p, t seconds before the end, on every taker trade of a sample of
+    resolved Crypto up/down markets (pmresearch.market_calibration). Trades are cached as Parquet in --trades-dir;
+    the DuckDB file is only read at the start (markets), then closed, so other commands can run meanwhile."""
+    from pmresearch.backtest.models import FeeModel
+    from pmresearch.collectors.data_api import DataApiCollector
+    from pmresearch.market_calibration import calibration_tables, enrich, select_markets
+    a = ctx.args
+    cols = ["condition_id", "end_date", "is_updown", "cadence", "crypto_asset", "winning_outcome_index", "question"]
+    markets = ctx.storage.df(f"SELECT {', '.join(cols)} FROM markets WHERE is_updown AND is_crypto")
+    ctx.storage.close()
+    ctx._storage = None
+    sel = select_markets(markets, a.start, a.end, a.cadence, [x.upper() for x in a.asset], a.per_group)
+    if sel.empty:
+        print("no resolved up/down markets match")
+        return EXIT_OK
+    tdir = Path(a.trades_dir) if a.trades_dir else ctx.cfg.path_of("storage.root") / "market_trades"
+    tdir.mkdir(parents=True, exist_ok=True)
+    have = set()
+    for f in tdir.glob("*.parquet"):
+        have |= set(pd.read_parquet(f, columns=["condition_id"])["condition_id"])
+    todo = [c for c in sel["condition_id"] if c not in have]
+    print(f"{len(sel)} markets selected, {len(sel) - len(todo)} already cached, {len(todo)} to fetch")
+    col = DataApiCollector(ctx.cfg, ctx.light_client(), storage=None)
+    batch, failed, stamp = [], 0, datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+
+    def flush(n: int) -> None:
+        if batch:
+            pd.concat(batch, ignore_index=True).to_parquet(tdir / f"trades_{stamp}_{n:05d}.parquet", index=False)
+            batch.clear()
+
+    ends = dict(zip(sel["condition_id"], pd.to_datetime(sel["end_date"])))
+    for i, cid in enumerate(PROGRESS.iterate(todo, "market trades", detail=lambda c: c[:10])):
+        since = int((ends[cid] - pd.Timedelta(days=a.lookback_days) - pd.Timestamp("1970-01-01")).total_seconds())
+        try:
+            df = col.trades(condition_id=cid, since=since, taker_only=True, mode="force",
+                            now=int((ends[cid] + pd.Timedelta(days=1) - pd.Timestamp("1970-01-01")).total_seconds()))
+        except Exception as exc:  # noqa: BLE001  one market failing must not stop the sample
+            failed += 1
+            log_event(log, "market trades failed", condition_id=cid, error=f"{type(exc).__name__}: {exc}")
+            continue
+        batch.append(df.assign(condition_id=cid) if df.empty else df)
+        if len(batch) >= 50:
+            flush(i)
+    flush(len(todo))
+    trades = pd.concat([pd.read_parquet(f) for f in tdir.glob("*.parquet")], ignore_index=True)
+    trades = trades[trades["condition_id"].isin(set(sel["condition_id"]))].drop_duplicates("trade_uid")
+    fills = enrich(trades, sel, FeeModel.from_config(ctx.cfg), a.split)
+    out_dir = Path(a.out) if a.out else ctx.cfg.path_of("storage.reports_dir") / "market_calibration" / stamp
+    out_dir.mkdir(parents=True, exist_ok=True)
+    fills.to_parquet(out_dir / "fills.parquet", index=False)
+    tables = calibration_tables(fills, _calibration_rules(a))
+    md = [f"# Market-wide calibration ({len(sel)} markets, {len(fills):,} fills, {failed} markets failed)", "",
+          f"Markets: resolved Crypto up/down {', '.join(a.cadence)} of {', '.join(a.asset)} ending {a.start} to {a.end}, "
+          f"{'all' if not a.per_group else str(a.per_group) + ' per asset, cadence and day'}; period split at "
+          f"{a.split or '-'}. Method and caveats: `pmresearch/market_calibration.py`.", ""]
+    from pmresearch.profile import _md
+    for name, t in tables.items():
+        t.to_parquet(out_dir / f"{name}.parquet", index=False)
+        md += [f"## {name}", "", _md(t.round(4) if len(t) else t), ""]
+    (out_dir / "calibration.md").write_text("\n".join(md), encoding="utf-8")
+    print(f"{len(fills):,} fills from {fills['condition_id'].nunique() if len(fills) else 0} markets; written: {out_dir}")
+    return EXIT_OK
+
+
+def _calibration_rules(a) -> list[tuple[float, float, float]] | None:
+    """--rule lo:hi:secs entries (default: market_calibration.DEFAULT_RULES, the late-favorite bands seen in the
+    Stage D wallets)."""
+    return [tuple(float(x) for x in r.split(":")) for r in a.rule] if a.rule else None
+
+
 def _latest_metrics(ctx: Ctx) -> pd.DataFrame:
     return ctx.storage.df("SELECT * FROM wallet_metrics WHERE as_of_utc = (SELECT MAX(as_of_utc) FROM wallet_metrics)")
 
@@ -1026,6 +1149,26 @@ def build_parser() -> argparse.ArgumentParser:
                    help="include non-Crypto markets (stored by markets --from-wallets); default: Crypto only")
     s.add_argument("--out", default=None)
     s.set_defaults(func=cmd_backtest, network=False)
+
+    s = sub.add_parser("profile", help="stage D: strategy profile of wallets from their full history")
+    s.add_argument("--wallet", nargs="*", default=None,
+                   help="wallets (default: verified wallets with a Crypto share >= screening.min_crypto_share)")
+    s.add_argument("--out", default=None, help="output directory (default: reports/generated/profiles/<UTC stamp>)")
+    s.set_defaults(func=cmd_profile, network=False)
+
+    s = sub.add_parser("market-calibration", help="stage E: edge of buying at price p near the end, all taker trades "
+                                                  "of a sample of resolved Crypto up/down markets")
+    s.add_argument("--start", required=True, help="first market end date (UTC), e.g. 2026-12-10")
+    s.add_argument("--end", required=True, help="end dates before this (UTC), e.g. 2026-12-18")
+    s.add_argument("--cadence", nargs="+", default=["5m", "15m", "1h", "4h"])
+    s.add_argument("--asset", nargs="+", default=["BTC", "ETH", "SOL", "XRP"])
+    s.add_argument("--per-group", type=int, default=6, help="markets per asset, cadence and UTC day (0 = all)")
+    s.add_argument("--split", default=None, help="UTC time that splits fills into before / after periods")
+    s.add_argument("--rule", nargs="*", default=None, help="favorite rules lo:hi:secs (price band, last secs)")
+    s.add_argument("--lookback-days", type=float, default=2.0, help="fetch trades from this long before the end")
+    s.add_argument("--trades-dir", default=None, help="Parquet cache of fetched trades (default data/market_trades)")
+    s.add_argument("--out", default=None, help="output dir (default reports/generated/market_calibration/<stamp>)")
+    s.set_defaults(func=cmd_market_calibration, network=True)
 
     s = sub.add_parser("progress", help="show the progress of a running command (from logs/progress.json)")
     s.add_argument("--watch", action="store_true", help="refresh until the command ends")
