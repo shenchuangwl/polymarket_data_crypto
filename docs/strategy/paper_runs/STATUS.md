@@ -14,3 +14,7 @@ The cloud machine is stopped soon after a session turn ends and started again fo
 stopped at ~18:03 (last flush 18:02:58, right after the previous turn ended) and only ran again from 18:37. With checks
 every 6 hours the loops would run only minutes per check. Testing now whether a tracked background task keeps the
 machine up between turns.
+
+Test result (18:58 UTC): with a tracked background task open after the turn ended, the machine stayed up for the whole
+20 minutes (uptime 20 min, no reboot) and both loops kept writing (last flush 18:57:40). So the loops run continuously
+only while such a task is open; one task lasts at most 2 hours and has to be renewed by a new session turn each time.
