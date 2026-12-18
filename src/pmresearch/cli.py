@@ -701,6 +701,51 @@ def cmd_paper(ctx: Ctx) -> int:
     return EXIT_OK
 
 
+def cmd_paper_report(ctx: Ctx) -> int:
+    """Combine paper-trading chunks per variant (pmresearch.strategy.paper_report); --settle asks Gamma (public,
+    read-only) how markets left open by an interrupted chunk resolved."""
+    from pmresearch.profile import _md
+    from pmresearch.strategy.paper_report import combine, find_runs, leftovers, settle_leftovers, summarize_variant
+    a = ctx.args
+    root = Path(a.root) if a.root else ctx.cfg.path_of("storage.reports_dir") / "paper"
+    runs = find_runs(root, a.variants)
+    if not runs:
+        print(f"no paper runs under {root}")
+        return EXIT_OK
+    data = combine(runs)
+    if a.settle:
+        from pmresearch.collectors.gamma import GammaCollector
+        cids = sorted({c for fr in data.values() for c in leftovers(fr).get("cid", pd.Series(dtype=str))})
+        winners = {}
+        if cids:
+            mdf, _ = GammaCollector(ctx.cfg, ctx.light_client(), storage=None).collect_by_conditions(cids, force=True)
+            if not mdf.empty:
+                winners = dict(zip(mdf["condition_id"], mdf["winning_outcome_index"]))
+        data = {v: settle_leftovers(fr, winners) for v, fr in data.items()}
+    parts, lines = [], []
+    for v, fr in data.items():
+        sm = summarize_variant(fr, v)
+        if len(sm):
+            parts.append(sm)
+        lo = leftovers(fr)
+        chunks = sorted({r for r in fr["orders"].get("run", pd.Series(dtype=str))})
+        lines.append(f"- {v}: {len(chunks)} chunks, {len(lo)} filled positions not settled yet")
+    summary = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
+    out_dir = Path(a.out) if a.out else root
+    out_dir.mkdir(parents=True, exist_ok=True)
+    summary.to_parquet(out_dir / "paper_summary.parquet", index=False)
+    cols = ["variant", "day", "rounds_ordered", "rounds_filled", "fill_rate", "shares", "usdc", "fees", "pnl",
+            "cents_per_share", "pnl_per_usdc", "per_round_mean", "per_round_se", "t", "round_win_rate", "max_drawdown"]
+    md = ["# Paper trading, all chunks", "", "Simulation only. Definitions: `pmresearch/strategy/report.py`.", "",
+          *lines, "", _md(summary[[c for c in cols if c in summary]].round(4) if len(summary) else summary)]
+    (out_dir / "paper_summary.md").write_text("\n".join(md), encoding="utf-8")
+    print("\n".join(lines))
+    if len(summary):
+        _print_df(summary[summary["day"] == "all"][[c for c in cols if c in summary]], 20)
+    print(f"written: {out_dir / 'paper_summary.md'}")
+    return EXIT_OK
+
+
 def _latest_metrics(ctx: Ctx) -> pd.DataFrame:
     return ctx.storage.df("SELECT * FROM wallet_metrics WHERE as_of_utc = (SELECT MAX(as_of_utc) FROM wallet_metrics)")
 
@@ -1295,6 +1340,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--settle-wait-min", type=float, default=10.0, help="after the run, wait this long for results")
     s.add_argument("--out", default=None, help="output dir (default reports/generated/paper/<stamp>)")
     s.set_defaults(func=cmd_paper, network=True)
+
+    s = sub.add_parser("paper-report", help="combine paper-trading chunks per variant (and settle leftovers)")
+    s.add_argument("--root", default=None, help="paper output root (default reports/generated/paper)")
+    s.add_argument("--variants", nargs="*", default=None)
+    s.add_argument("--settle", action="store_true", help="ask Gamma how markets left open by a cut-off chunk resolved")
+    s.add_argument("--out", default=None, help="where to write paper_summary.md (default: the root)")
+    s.set_defaults(func=cmd_paper_report, network=False)
 
     s = sub.add_parser("progress", help="show the progress of a running command (from logs/progress.json)")
     s.add_argument("--watch", action="store_true", help="refresh until the command ends")

@@ -1,0 +1,26 @@
+# Long paper-trading run of one strategy variant (simulation only: no keys, no signing, no orders).
+# The instance name is the variant, e.g. pmresearch-paper@r2_taker_5m and pmresearch-paper@r2_maker_5m.
+# Install: copy to /etc/systemd/system/, adjust paths/User, then
+#   sudo systemctl daemon-reload && sudo systemctl enable --now pmresearch-paper@r2_taker_5m pmresearch-paper@r2_maker_5m
+# Stop:    sudo systemctl disable --now pmresearch-paper@r2_taker_5m
+# Results: python -m pmresearch paper-report --settle   (combines every chunk under reports/generated/paper)
+[Unit]
+Description=pmresearch paper trading %i (simulation, read-only)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=pmresearch
+WorkingDirectory=/opt/polymarket_v1
+ExecStart=/opt/polymarket_v1/scripts/paper_loop.sh %i 360
+Restart=always
+RestartSec=30
+Nice=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/polymarket_v1/data /opt/polymarket_v1/logs /opt/polymarket_v1/reports
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

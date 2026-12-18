@@ -281,3 +281,33 @@ def test_rejection_reasons_group_without_numbers():
                       for c, a in (("a", 130), ("b", 200), ("b", 300))])
     r = rejections({"journal": j}).iloc[0]
     assert r["count"] == 3 and r["markets"] == 2
+
+
+def test_paper_report_combines_chunks_and_settles_leftovers(tmp_path):
+    import json
+    from pmresearch.strategy.paper_report import combine, find_runs, leftovers, settle_leftovers, summarize_variant
+
+    def chunk(name, orders, settlements, markets):
+        d = tmp_path / "r2_taker_5m" / name
+        d.mkdir(parents=True)
+        (d / "params.json").write_text(json.dumps({}))
+        pd.DataFrame(orders).to_parquet(d / "orders.parquet")
+        if settlements:
+            pd.DataFrame(settlements).to_parquet(d / "settlements.parquet")
+        pd.DataFrame(markets).to_parquet(d / "markets.parquet")
+    o = {"oid": "o1", "outcome": 0, "price": 0.9, "size": 10, "order_type": "taker", "rule": "R2", "tag": "favorite",
+         "placed_ts": T0 - 100, "filled": 10.0, "cost": 9.0, "fees": 0.1, "status": "filled", "first_fill_ts": T0 - 99}
+    chunk("c1", [{**o, "cid": "a"}],
+          [{"ts": T0 + 60, "day": "x", "cid": "a", "rule": "R2", "outcome": 0, "won": True, "qty": 10.0, "cost": 9.0,
+            "fees": 0.1, "payout": 10.0, "pnl": 0.9, "end_ts": T0, "cadence": "5m", "asset": "BTC"}],
+          [{"cid": "a", "end_ts": T0, "cadence": "5m", "asset": "BTC", "settled": True}])
+    chunk("c2", [{**o, "cid": "b"}], [],                       # cut off before "b" resolved
+          [{"cid": "b", "end_ts": T0 + 300, "cadence": "5m", "asset": "BTC", "settled": False}])
+    runs = find_runs(tmp_path)
+    assert [v for v, _ in runs] == ["r2_taker_5m", "r2_taker_5m"]
+    fr = combine(runs)["r2_taker_5m"]
+    assert len(leftovers(fr)) == 1
+    fr = settle_leftovers(fr, {"b": 1})                        # outcome 1 won: our outcome-0 shares lost
+    assert leftovers(fr).empty
+    sm = summarize_variant(fr, "r2_taker_5m").set_index("day")
+    assert sm.loc["all", "rounds_filled"] == 2 and sm.loc["all", "pnl"] == pytest.approx(0.9 - 9.1)
