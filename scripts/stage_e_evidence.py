@@ -49,7 +49,16 @@ def pair_tables(pm: pd.DataFrame, wallets: list[str]) -> dict[str, pd.DataFrame]
         if name in ("pair_leg_gap", "pair_role"):
             g = g.merge(pr.groupby(by, observed=True)["pair_cost"].median().rename("pair_cost_median").reset_index(), on=by)
         out[name] = g
-    ud = pr[pr["market_type"].str.startswith("updown")]
+    ud = pr[pr["market_type"].str.startswith("updown")].copy()
+    # old route-A notes: buy the cheap side first (<= ~0.35), complete >= 60 s before the end; tested here
+    mins = ud["cadence"].map({"5m": 5, "15m": 15, "1h": 60, "4h": 240, "daily": 1440})
+    ud["first_leg_band"] = pd.cut(ud["first_leg_vwap"], [0, 0.35, 0.45, 0.55, 0.65, 1.0]).astype(str)
+    ud["completed_secs_to_end"] = pd.cut(mins * 60 - ud["entry_secs_from_start"] - ud["leg_gap_secs"],
+                                         [-1e12, 0, 60, 300, 900, 1e12]).astype(str)
+    for name, col in (("pair_updown_first_leg", "first_leg_band"), ("pair_updown_completed_to_end", "completed_secs_to_end")):
+        g = ud.groupby(col).agg(**agg, pair_cost_median=("pair_cost", "median"),
+                                share_cost_le_095=("pair_cost", lambda x: float((x <= 0.95).mean()))).reset_index()
+        out[name] = _ppu(g)
     out["pair_updown_timing"] = ud.groupby("cadence").agg(
         markets=("pnl", "size"), wallets=("w", "nunique"), entry_secs_from_start_median=("entry_secs_from_start", "median"),
         leg_gap_secs_median=("leg_gap_secs", "median"), first_leg_vwap_median=("first_leg_vwap", "median"),
