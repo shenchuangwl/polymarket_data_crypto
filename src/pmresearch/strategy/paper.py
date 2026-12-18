@@ -292,11 +292,16 @@ class PaperTrader:
         self._tasks: dict = {}
         backoff = 1.0
         while time.time() < deadline:
+            started = time.time()
             try:
                 await self._session(deadline)
                 backoff = 1.0
             except Exception as exc:  # noqa: BLE001 - reconnect on any failure
                 self.stats["reconnects"] += 1
+                # a session that ran for a while was healthy: reconnect at once instead of backing off further
+                # (connections here were dropped every 30-60 s without a close frame, by the server or a proxy)
+                if time.time() - started >= 10.0:
+                    backoff = 1.0
                 log_event(log, "ws disconnected; reconnecting", err=str(exc)[:200], backoff=backoff)
                 await asyncio.sleep(min(backoff, max(0.0, deadline - time.time())))
                 backoff = min(60.0, backoff * 2)
