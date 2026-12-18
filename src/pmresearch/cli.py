@@ -707,11 +707,17 @@ def cmd_paper_report(ctx: Ctx) -> int:
     from pmresearch.profile import _md
     from pmresearch.strategy.paper_report import combine, find_runs, leftovers, settle_leftovers, summarize_variant
     a = ctx.args
+    if a.root and not Path(a.root).exists():
+        print(f"no paper runs under {a.root}")
+        return EXIT_OK
     root = Path(a.root) if a.root else ctx.cfg.path_of("storage.reports_dir") / "paper"
     runs = find_runs(root, a.variants)
     if not runs:
         print(f"no paper runs under {root}")
         return EXIT_OK
+    if a.export:
+        from pmresearch.strategy.paper_report import export
+        print(f"exported {export(runs, a.export)} chunks -> {a.export}")
     data = combine(runs)
     if a.settle:
         from pmresearch.collectors.gamma import GammaCollector
@@ -1346,6 +1352,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--variants", nargs="*", default=None)
     s.add_argument("--settle", action="store_true", help="ask Gamma how markets left open by a cut-off chunk resolved")
     s.add_argument("--out", default=None, help="where to write paper_summary.md (default: the root)")
+    s.add_argument("--export", default=None, help="also copy every chunk as gzip CSV to this directory (to commit)")
     s.set_defaults(func=cmd_paper_report, network=False)
 
     s = sub.add_parser("progress", help="show the progress of a running command (from logs/progress.json)")

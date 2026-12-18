@@ -30,9 +30,35 @@ def find_runs(root: str | Path, variants: list[str] | None = None) -> list[tuple
     return [r for r in runs if not variants or r[0] in variants]
 
 
+EXPORT = ("orders", "settlements", "markets")
+
+
 def _read(d: Path, name: str) -> pd.DataFrame:
+    """Parquet as written by `pmresearch paper`, or the gzip CSV copy written by `export` (kept in git)."""
     f = d / f"{name}.parquet"
-    return pd.read_parquet(f) if f.exists() else pd.DataFrame()
+    if f.exists():
+        return pd.read_parquet(f)
+    c = d / f"{name}.csv.gz"
+    return pd.read_csv(c) if c.exists() else pd.DataFrame()
+
+
+def export(runs: list[tuple[str, Path]], dest: str | Path) -> int:
+    """Copy each chunk's orders / settlements / markets (gzip CSV) and stats / params (JSON) to dest/<variant>/<chunk>/,
+    small enough to commit, so results survive the machine that ran them. Rewrites chunks that are still running."""
+    import shutil
+    n = 0
+    for variant, d in runs:
+        out = Path(dest) / variant / d.name
+        out.mkdir(parents=True, exist_ok=True)
+        for name in EXPORT:
+            df = _read(d, name)
+            if not df.empty:
+                df.to_csv(out / f"{name}.csv.gz", index=False, compression="gzip")
+        for name in ("stats.json", "params.json"):
+            if (d / name).exists():
+                shutil.copyfile(d / name, out / name)
+        n += 1
+    return n
 
 
 def combine(runs: list[tuple[str, Path]]) -> dict[str, dict[str, pd.DataFrame]]:
