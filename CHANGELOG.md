@@ -6,6 +6,19 @@
 ## [未发布]
 
 ### 新增
+- **阶段 D 策略画像** `pmresearch profile [--wallet ...] [--out 目录]`（`pmresearch/profile.py`）：按钱包已抓到的全部历史，
+  把每个交易过的市场归入一类（拆分后卖出 / 双边配对 / 临近结算买热门 / 买热门 / 买冷门 / 方向性 / 只卖不买），并记录两边
+  均价、配对成本、先买哪一边和两腿间隔、开盘后多久入场、距结束多久买入、结算前卖出比例、买的一边是否赢、推断的挂单/吃单。
+  每个市场的盈亏与账本口径一致（FIFO 已实现 − 手续费 + 未平仓的现值 − 成本），一个钱包各市场之和等于对过账的账本总额减收入；
+  另列纯现金流口径 `pnl_cash`，用来标出取得记录缺失的市场。钱包画像含各类的盈亏与胜率、仓位大小、亏损后的仓位变化、
+  时段分布、按月盈亏和价格—结果校准表；输出 `profiles.json`、`profiles.md` 和每个钱包的逐市场 Parquet。
+- **阶段 E 全市场检验** `pmresearch market-calibration --start --end [--cadence] [--asset] [--per-group] [--split]`
+  （`pmresearch/market_calibration.py`）：抽取已结算的 Crypto 涨跌盘，抓每个市场全部吃单成交（所有钱包，按市场缓存在
+  `data/market_trades`），以买方视角统计「在价格 p、距结束 t 秒买入」的结算胜率和每份边际（吃单扣分时段费率估算的手续费，
+  费率未经官方核实）。标准误按结束时刻聚类（同时结束的各币种走势相关），并给出每轮等额下注的边际及其 Wilson 95% 下限。
+  只在开始时读一次 DuckDB 的市场表，之后关闭，可与其他命令同时运行。
+- `scripts/stage_e_evidence.py`：由以上两个命令的输出生成证据表（Markdown，路径由 `--out` 指定）。
+
 - **终端进度**：长命令在 stderr 显示原地刷新的进度条（阶段第几步 › 第几个钱包 › 当前接口已抓页数与行数 · 已用时 · 速度 ·
   预计剩余）；输出重定向时改为每 15 秒一行 `[progress] ...`。进度同时写入 `logs/progress.json`，新命令
   `pmresearch progress [--watch]` 可在另一个终端查看后台任务（RUNNING / FINISHED / STOPPED）。日志行和命令输出会先清掉进度行
