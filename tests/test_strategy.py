@@ -311,3 +311,21 @@ def test_paper_report_combines_chunks_and_settles_leftovers(tmp_path):
     assert leftovers(fr).empty
     sm = summarize_variant(fr, "r2_taker_5m").set_index("day")
     assert sm.loc["all", "rounds_filled"] == 2 and sm.loc["all", "pnl"] == pytest.approx(0.9 - 9.1)
+
+
+def test_paper_export_roundtrip_csv(tmp_path):
+    import json
+    from pmresearch.strategy.paper_report import combine, export, find_runs
+    d = tmp_path / "local" / "r2_maker_5m" / "c1"
+    d.mkdir(parents=True)
+    (d / "params.json").write_text(json.dumps({"x": 1}))
+    (d / "stats.json").write_text(json.dumps({"fills": 1}))
+    pd.DataFrame([{"oid": "o1", "cid": "a", "outcome": 1, "rule": "R2", "filled": 5.0, "cost": 4.5, "fees": 0.0}]
+                 ).to_parquet(d / "orders.parquet")
+    pd.DataFrame([{"cid": "a", "end_ts": T0, "cadence": "5m", "asset": "BTC", "settled": False}]
+                 ).to_parquet(d / "markets.parquet")
+    assert export(find_runs(tmp_path / "local"), tmp_path / "git") == 1
+    out = tmp_path / "git" / "r2_maker_5m" / "c1"
+    assert (out / "orders.csv.gz").exists() and (out / "stats.json").exists() and not (out / "settlements.csv.gz").exists()
+    fr = combine(find_runs(tmp_path / "git"))["r2_maker_5m"]
+    assert fr["orders"].loc[0, "filled"] == 5.0 and not bool(fr["markets"].loc[0, "settled"])
