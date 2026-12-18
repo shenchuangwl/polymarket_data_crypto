@@ -81,10 +81,15 @@ def test_clean_trades_rules(cfg):
                       trade(W1, "c1", "t1", 0, "BUY", 1, 0.5, T0_UNIX + 9, tx="0x2"),      # dust (< $1)
                       trade(exch, "c1", "t1", 0, "BUY", 10, 0.5, T0_UNIX, tx="0x3"),       # protocol contract
                       trade(W1, "c1", "t1", 0, "BUY", 10, 1.5, T0_UNIX, tx="0x4")])        # invalid price
-    t.loc[1, "trade_uid"] = "dup"
+    # row 1 is row 0 stored twice (same row key): dropped
     clean, log = clean_trades(t, cfg)
     assert len(clean) == 2 and bool(clean["flag_dust"].sum() == 1)
     assert set(log["rule"]) >= {"duplicate_fill", "dust", "excluded_address", "invalid_price"}
+    # identical fields under distinct row keys are separate fills (repeats in one API response): both kept
+    rep = t.iloc[[0, 1]].copy()
+    rep.loc[rep.index[1], "trade_uid"] = "repeat-1"
+    kept, rlog = clean_trades(rep, cfg)
+    assert len(kept) == 2 and "duplicate_fill" not in set(rlog.get("rule", pd.Series(dtype=str)))
 
 
 def test_activity_uid_keeps_batched_merges_apart(cfg):

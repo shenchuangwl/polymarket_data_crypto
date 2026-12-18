@@ -74,8 +74,15 @@ def clean_trades(df: pd.DataFrame, cfg: Config, uid_col: str = "trade_uid") -> t
     apply("invalid_price", (d["price"] <= 0) | (d["price"] > 1) | (d["size"] <= 0), "price not in (0,1] or size<=0")
     usdc = d["size"] * d["price"]
     apply("dust", usdc < float(c.get("dust_usd", 1.0)), f"usdc_value < {c.get('dust_usd', 1.0)}")
+    # Same row key = the same fill stored twice. Identical fields are not enough: identical fills in one API response
+    # are separate fills (needed to cover later merges, 2026-12-17) and get distinct keys when fetched
+    # (collectors.data_api.keep_repeats). The field key is used only for rows without a row key.
     key = ["wallet", "tx_hash", "token_id", "side", "size", "price", "ts_unix"]
-    apply("duplicate_fill", d.duplicated(subset=key, keep="first"), "duplicate of an earlier fill")
+    if uid_col in d and d[uid_col].notna().all():
+        dup = d.duplicated(subset=[uid_col], keep="first")
+    else:
+        dup = d.duplicated(subset=key, keep="first")
+    apply("duplicate_fill", dup, "duplicate of an earlier fill (same row key)")
 
     # self trade: same wallet both sides of same token in same tx
     if "tx_hash" in d.columns:
