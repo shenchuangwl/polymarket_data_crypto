@@ -97,6 +97,34 @@ def updown_favorite_table(pm: pd.DataFrame, verified: list[str]) -> pd.DataFrame
     return _ppu(g)
 
 
+def bots_table(profiles: list[dict], bots: list[str]) -> pd.DataFrame:
+    """Ledger PnL of the 5-minute maker bots: per-market sum in ledger terms vs plain cash flow (the gap is sale
+    proceeds of shares whose acquisition the activity feed does not list)."""
+    return pd.DataFrame([{"w": p["wallet"][:8], "markets": p.get("markets"), "buy_usdc": p.get("buy_usdc"),
+                          "pnl_markets_ledger": p.get("pnl_markets"), "pnl_markets_cash": p.get("pnl_cash_markets"),
+                          "ledger_total_pnl_fifo": p.get("total_pnl_fifo"), "income": p.get("income"),
+                          "taker_share": p.get("taker_share_fills")} for p in profiles if p["wallet"][:8] in bots])
+
+
+def capacity_table(cal_dirs: list[str]) -> pd.DataFrame:
+    """USDC traded per round at 0.80-0.95 in the last 5 minutes, by role and cadence (all wallets' fills)."""
+    parts = []
+    for c in cal_dirs:
+        f = Path(c) / "fills.parquet"
+        if not f.exists():
+            continue
+        x = pd.read_parquet(f, columns=["condition_id", "cadence", "role", "price", "size", "secs_to_end"])
+        n_mk = x.groupby("cadence")["condition_id"].nunique()
+        x = x[x["price"].between(0.80, 0.95) & x["secs_to_end"].between(0, 300)]
+        x = x.assign(usdc=x["size"] * x["price"])
+        per = x.groupby(["role", "cadence", "condition_id"])["usdc"].sum().reset_index()
+        g = per.groupby(["role", "cadence"])["usdc"].agg(rounds_with_fills="size", median_usdc="median",
+                                                         p90_usdc=lambda v: v.quantile(0.9)).reset_index()
+        g["rounds_in_sample"] = g["cadence"].map(n_mk)
+        parts.append(g.assign(sample=Path(c).name))
+    return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
+
+
 def sizing_table(profiles: list[dict], verified: list[str]) -> pd.DataFrame:
     return pd.DataFrame([{"w": p["wallet"][:8], "bucket": b, **v} for p in profiles if p["wallet"][:8] in verified
                          for b, v in (p.get("sizing") or {}).items() if b in ("pair", "favorite", "late_fav")])
@@ -108,6 +136,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--calibration", nargs="+", required=True, help="one or more market-calibration output dirs")
     ap.add_argument("--verified", nargs="+", required=True, help="8-character wallet prefixes that pass the 5% check")
     ap.add_argument("--pair-wallets", nargs="+", default=["0xcc500c", "0xa1637e", "0xa19cba", "0xab155a", "0x6916cc"])
+    ap.add_argument("--bots", nargs="*", default=["0x3798bd", "0x61d77b", "0x217d1e", "0x5bf678", "0x976dcf",
+                                                  "0xcc39a5", "0xda4ef9", "0xe802a4"])
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     profiles, pm = _load(Path(a.profiles))
@@ -118,6 +148,12 @@ def main(argv: list[str] | None = None) -> int:
         md += [f"## {name}", "", _md(t.round(4)), ""]
     md += ["## updown_favorite_by_role_and_time", "", _md(updown_favorite_table(pm, a.verified).round(4)), ""]
     md += ["## sizing_per_market (USDC bought per market)", "", _md(sizing_table(profiles, a.verified)), ""]
+    md += ["## maker_bots_ledger", "", "pnl_markets_ledger: per-market PnL in ledger terms (realized FIFO - fees + "
+           "open value - cost); pnl_markets_cash: plain cash flow, which counts proceeds of shares the feed shows no "
+           "acquisition for as profit.", "", _md(bots_table(profiles, a.bots).round(2)), ""]
+    md += ["## capacity_last_5m_080_095", "", "USDC per round traded at 0.80-0.95 in the last 5 minutes, all wallets; "
+           "maker_buy = resting bids that were sold into, taker_buy = buys at the ask.", "",
+           _md(capacity_table(a.calibration).round(1)), ""]
     keep = ["role", "price_band", "period", "cadence", "rule", "to_end", "windows", "markets", "fills", "usdc",
             "avg_price", "win_rate", "windows_lost", "fee_per_share", "edge_after_fee", "t", "eq_edge", "eq_t",
             "eq_edge_lb95"]

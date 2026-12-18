@@ -489,6 +489,63 @@ backtest:
     pair_cost: {target_pair_cost: [0.96, 0.97, 0.98, 0.99]}
     late_favorite: {min_price: [0.85, 0.90, 0.93]}
 
+strategy:
+  # Rules derived in stages D/E (src/pmresearch/strategy, `strategy-backtest`, `paper`). Simulation only: nothing here
+  # signs or sends an order. Values marked "measured" come from the stage D/E evidence; the rest are assumptions to
+  # tune in paper trading. Any value can be overridden with --set section.key=value.
+  assets: [BTC, ETH, SOL, XRP]
+  favorite:                           # R2: buy the leader of a round at min-max price, fixed size, hold to resolution
+    enabled: true
+    cadences: [5m]                    # measured: 15m rounds negative out of sample
+    min_price: 0.85                   # measured (calibration); the replay backtest shows fills at 0.85-0.87 losing
+    max_price: 0.95
+    window_s: 300                     # the whole 5-minute round
+    shares: 10                        # assumption
+    order_type: maker                 # maker | taker (the replay backtest favours taker; see the backtest report)
+    improve_ticks: 0
+  mid:                                # R6 candidate: leader at 0.60-0.80; negative in the replay backtest
+    enabled: false
+    cadences: [5m, 15m]
+    min_price: 0.60
+    max_price: 0.80
+    window_s: 900
+    shares: 10
+    order_type: maker
+    improve_ticks: 0
+  pair:                               # R1: cheap leg first, second leg at a locked pair cost; negative in the replay
+    enabled: false
+    cadences: [15m, 1h]
+    target_pair_cost: 0.95            # measured
+    min_lock_margin: 0.02
+    cheap_leg_max: 0.35               # measured
+    cheap_leg_min: 0.10               # assumption
+    entry_start_s: 30
+    entry_end_s: 300
+    entry_start_s_5m: 15
+    entry_end_s_5m: 120
+    leg_timeout_s: 120                # measured (leg gap median 18-142 s)
+    leg_timeout_s_5m: 30
+    shares_per_leg: 10
+    max_sets_per_market: 1
+    max_unhedged_shares: 20           # old notes, unverified
+  risk:
+    no_buy_below: 0.30                # R3, measured
+    max_usdc_per_market: 50           # R4, assumption: set to your capital
+    max_gross_usdc: 500
+    daily_loss_stop_usdc: 50
+    stale_book_s: 5                   # R5 paper: no message / PONG for this long = stale
+    stale_price_s: 120                # R5 replay: prices come from sparse prints
+    min_secs_to_end: 10
+    no_size_up_after_loss: true
+  execution:
+    tick: 0.01
+    queue_share: 0.3                  # ASSUMPTION: share of a print at exactly our bid that fills us
+    through_share: 1.0
+    taker_ttl_s: 5
+    settle_delay_s: 60
+    tick_s: 5
+    # latency_ms: defaults to backtest.latency_ms
+
 dq:                                   # data-quality thresholds (pmresearch dq)
   max_missing_frac: 0.01
   position_qty_tol: 1.0               # shares
