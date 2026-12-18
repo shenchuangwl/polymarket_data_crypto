@@ -8,3 +8,4 @@ Last check: 2026-12-18T20:56:48Z. Simulation only (no orders, no keys).
 Findings: none
 
 Combined results: paper_summary.md (all chunks, per UTC day).
+Run notes (kept by hand): NOTES.md.
