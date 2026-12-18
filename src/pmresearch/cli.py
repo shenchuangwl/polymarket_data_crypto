@@ -382,6 +382,8 @@ def _market_maps(ctx: Ctx):
         from pmresearch.pnl import maps_from_markets
         markets, tokens = ctx.storage.table("markets"), ctx.storage.table("tokens")
         ctx._maps = (markets, *maps_from_markets(markets, tokens))
+        nr = markets["neg_risk"].fillna(False).astype(bool) if "neg_risk" in markets else pd.Series(False, index=markets.index)
+        ctx._neg_risk = set(markets.loc[nr, "condition_id"])
     return ctx._maps
 
 
@@ -404,7 +406,7 @@ def _ledger(ctx: Ctx, wallets: list[str] | None = None):
     events = build_events(act, trades, chain_fees=_chain_fees(ctx, act, trades))
     ctx._activity = act                       # reused by metrics for the wallets' fills
     res = run_ledger(events, cond_tokens, winners, marks, bool(ctx.cfg.get("pnl.include_income_in_total", True)),
-                     bool(ctx.cfg.get("pnl.infer_unlisted_splits", True)))
+                     bool(ctx.cfg.get("pnl.infer_unlisted_splits", True)), getattr(ctx, "_neg_risk", None))
     return res, trades, markets, pos
 
 

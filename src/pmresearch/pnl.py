@@ -266,7 +266,8 @@ def build_events(activity: pd.DataFrame | None = None, trades: pd.DataFrame | No
     return ev
 
 
-def unlisted_split_events(events: pd.DataFrame, cond_tokens: dict, tol: float = 1e-6) -> tuple[pd.DataFrame, dict]:
+def unlisted_split_events(events: pd.DataFrame, cond_tokens: dict, tol: float = 1e-6,
+                          skip_conditions: set | None = None) -> tuple[pd.DataFrame, dict]:
     """SPLIT events the activity feed does not list, inferred from shares that were disposed of but never acquired.
 
     Seen 2026-12-17: market-making wallets split $1 into both outcomes of a short Crypto market, sell one side and
@@ -286,7 +287,7 @@ def unlisted_split_events(events: pd.DataFrame, cond_tokens: dict, tol: float = 
     ev = events[events["kind"].isin(["TRADE_BUY", "TRADE_SELL", "SPLIT", "MERGE", "REDEEM"])]
     for (w, cid), g in ev.groupby(["wallet", "condition_id"], sort=False):
         toks = [str(t) for t in (cond_tokens.get(cid) or [])]
-        if len(toks) != 2:
+        if len(toks) != 2 or (skip_conditions and cid in skip_conditions):
             continue
         bal = {t: 0.0 for t in toks}
         low = {t: 0.0 for t in toks}
@@ -386,15 +387,18 @@ def _tokens_for(condition_id, token_id, outcome_index, cond_tokens: dict) -> lis
 
 
 def run_ledger(events: pd.DataFrame, cond_tokens: dict | None = None, winners: dict | None = None,
-               marks: dict | None = None, include_income: bool = True, infer_splits: bool = True) -> LedgerResult:
+               marks: dict | None = None, include_income: bool = True, infer_splits: bool = True,
+               neg_risk: set | None = None) -> LedgerResult:
     """cond_tokens: condition_id -> [token_id,...]; winners: token_id -> True/False (resolved markets);
     marks: token_id -> price for unresolved holdings. infer_splits: add SPLITs the feed does not list
-    (unlisted_split_events); the summary reports inferred_split_markets / inferred_split_usdc."""
+    (unlisted_split_events), except in `neg_risk` markets, where conversions between the event's markets also
+    leave such shortfalls (one wallet's inferred splits fell 99% on neg-risk markets and overshot the API by
+    -253%); the summary reports inferred_split_markets / inferred_split_usdc."""
     cond_tokens, winners, marks = cond_tokens or {}, winners or {}, marks or {}
     fee_info = events.attrs.get("fee_info", {}) if hasattr(events, "attrs") else {}
     inferred: dict = {}
     if infer_splits and cond_tokens and not events.empty:
-        extra, inferred = unlisted_split_events(events, cond_tokens)
+        extra, inferred = unlisted_split_events(events, cond_tokens, skip_conditions=neg_risk)
         if not extra.empty:
             events = pd.concat([events, extra], ignore_index=True)
             events["_o"] = events["kind"].map(KIND_ORDER).fillna(99)

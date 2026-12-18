@@ -144,6 +144,8 @@ def test_unlisted_splits_are_inferred_from_shortfalls_on_both_outcomes():
     s = run_ledger(ev, COND_TOKENS, winners, {}).summary.iloc[0]
     assert s["inferred_split_markets"] == 1 and s["inferred_split_usdc"] == pytest.approx(224.92)
     assert s["total_pnl_fifo"] == pytest.approx(63.0 + 84.92 - 224.92)          # not +147.92 from zero cost
+    nr = run_ledger(ev, COND_TOKENS, winners, {}, neg_risk={CID}).summary.iloc[0]       # neg-risk: not inferred
+    assert nr["inferred_split_markets"] == 0
     raw = run_ledger(ev, COND_TOKENS, winners, {}, infer_splits=False).summary.iloc[0]
     # without it: the redemption is booked at zero cost (the unmatched sale's 63 is set aside as an anomaly)
     assert raw["total_pnl_fifo"] == pytest.approx(84.92) and raw["inferred_split_markets"] == 0
