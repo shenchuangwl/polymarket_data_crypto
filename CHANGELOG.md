@@ -17,8 +17,7 @@
   `data/market_trades`），以买方视角统计「在价格 p、距结束 t 秒买入」的结算胜率和每份边际（吃单扣分时段费率估算的手续费，
   费率未经官方核实）。标准误按结束时刻聚类（同时结束的各币种走势相关），并给出每轮等额下注的边际及其 Wilson 95% 下限。
   只在开始时读一次 DuckDB 的市场表，之后关闭，可与其他命令同时运行。
-- `scripts/stage_e_evidence.py`：由以上两个命令的输出生成 `docs/strategy/evidence_stage_e.md` 的证据表。
-- `docs/strategy/stage_d_e_report.md`：阶段 D、E 报告（钱包画像、规则集、参数表、2026 年变化后的有效性、要链上日志的事项）。
+- `scripts/stage_e_evidence.py`：由以上两个命令的输出生成证据表（Markdown，路径由 `--out` 指定）。
 
 - **终端进度**：长命令在 stderr 显示原地刷新的进度条（阶段第几步 › 第几个钱包 › 当前接口已抓页数与行数 · 已用时 · 速度 ·
   预计剩余）；输出重定向时改为每 15 秒一行 `[progress] ...`。进度同时写入 `logs/progress.json`，新命令

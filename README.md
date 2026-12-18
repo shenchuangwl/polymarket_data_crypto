@@ -189,7 +189,7 @@ series 的 `recurrence`，取不到时按标题和 slug 判断，来源记在 `c
 | `biggest-winners` | `/v2/biggest-winners`（每日快照） | `biggest_winners` |
 | `record-books` | WebSocket 录制订单簿（或 `--rest` 轮询），只写 Parquet 暂存文件，不打开 DuckDB | `data/staging/orderbook_snapshots/` |
 | `merge-books` | 把暂存的订单簿装入 DuckDB（每个文件一个短事务，不重复装入） | `orderbook_snapshots` |
-| `profile` | 阶段 D：逐个钱包、逐个市场的策略画像（配对成本、两腿间隔、入场时点、各类盈亏、校准表），见 `docs/strategy/stage_d_e_report.md` | `reports/generated/profiles/` |
+| `profile` | 阶段 D：逐个钱包、逐个市场的策略画像（配对成本、两腿间隔、入场时点、各类盈亏、校准表） | `reports/generated/profiles/` |
 | `market-calibration` | 阶段 E：抽取已结算的 Crypto 涨跌盘，用全部吃单成交统计「在价格 p、距结束 t 秒买入」的胜率和边际（挂单买入 / 吃单买入，聚类标准误） | `data/market_trades/`、`reports/generated/market_calibration/` |
 
 ### 抓取模式
