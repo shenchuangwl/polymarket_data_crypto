@@ -30,3 +30,19 @@ both loops was about 20:58 on 12-18, right after the turn that ended the two-hou
 from about 20:58 to 00:37 (about 3 h 39 min). The check restarted both loops; with no keepalive task they stop again
 when this turn ends. The two extra filled rounds per variant since the 20:56 checkpoint come from the last flush
 before the stop.
+
+## 2026-12-19 06:37 UTC: scheduled check
+
+The machine had just booted again. The loops restarted at 00:37 ran only until about 00:42 (last flush 00:42:27,
+right after that check's turn ended), so there is no paper data from about 00:42 to 06:37 (about 5 h 55 min). The
+check restarted both loops; with no keepalive task they stop again when this turn ends.
+
+The 00:42 chunk turned both variants from a gain to a loss, almost all from one 5-minute round ending 00:40:
+- taker: BTC Down at 0.91 and SOL Down at 0.87 (filled 00:38:08), both lost: -17.85 USDC; SOL Down ending 00:45 won.
+- maker: BTC Down 0.85, SOL Down 0.85 and ETH Up 0.87 (filled 00:38:19 to 00:38:50), all lost: -25.70 USDC.
+Checked against public data: Gamma lists btc/sol-updown-5m-1797640500 as resolved Up and eth-updown-5m-1797640500
+as Down, which matches the paper settlements. Data API trades show the reversal: BTC Up traded 0.09-0.24 in
+00:38:00-00:38:20, then 0.85-0.99 from 00:38:40; SOL Up went from 0.14-0.30 to 0.72-0.99; ETH Up reached 0.81-0.90
+around 00:38:40 and fell to 0.01-0.12 in the last 20 seconds. So these are real market moves, not a fill or
+settlement fault: several assets reversing in the same round is the correlated tail the backtest also shows (a lost
+round costs 85-91 cents per share; per-round standard errors are clustered by end time for this reason).
