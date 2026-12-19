@@ -72,7 +72,7 @@ of paper data are lost; positions open at that flush are settled from Gamma by p
 and a new keepalive started at 17:14. So a keepalive task does not protect against every restart; each one costs the
 minutes since the last flush (at most 5) plus the time until the next turn of this session.
 
-## 2026-12-19 17:30 UTC: the 14:54-17:09 chunk lost money; R2 taker enters at round open on a wide book
+## 2026-12-19 17:16 UTC: the 14:54-17:09 chunk lost money; R2 taker enters at round open on a wide book
 
 Chunk 20261219T145356Z: taker 108 fills, 104 settled in the run, 82 won / 22 lost, -25.19 USDC; maker 83 fills,
 81 settled, 67 won / 14 lost, -32.96 USDC. Losing rounds spread over the two hours (up to three assets in one round:
@@ -101,4 +101,4 @@ most of it is ordinary losing rounds at 0.85-0.87 and maker fills taken just bef
 No parameter was changed: the running variants stay as approved. Possible fixes, both chosen after seeing data and
 so needing a fresh out-of-sample check: skip the first 60 s of a round (window 240 s), or require a tight spread
 (ask - bid <= 0.03) before a taker entry. Waiting on the user.
-Open issue: R2 taker enters at the open of 5-minute rounds on a thin, wide book and fills far below the 0.85 band (31 of 228 settled taker fills); see NOTES.md 2026-12-19 17:30. Parameters unchanged pending the user's decision.
+Open issue: R2 taker enters at the open of 5-minute rounds on a thin, wide book and fills far below the 0.85 band (31 of 228 settled taker fills); see NOTES.md 2026-12-19 17:16. Parameters unchanged pending the user's decision.
