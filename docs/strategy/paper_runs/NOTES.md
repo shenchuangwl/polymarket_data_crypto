@@ -22,3 +22,11 @@ A second background task kept the machine up from 18:57 to 20:56 (uptime 2 h 19 
 loops ran the whole time and the 20:56 checkpoint holds their data. It was not renewed: whether to keep renewing it
 every 2 hours is waiting on the user. Until then the loops stop when the machine stops and run again only for the
 few minutes of each 6-hourly check.
+
+## 2026-12-19 00:37 UTC: scheduled check
+
+The machine had just booted (uptime 0 min); workspace files and .venv were kept, nothing to rebuild. Last flush of
+both loops was about 20:58 on 12-18, right after the turn that ended the two-hour bridge, so there is no paper data
+from about 20:58 to 00:37 (about 3 h 39 min). The check restarted both loops; with no keepalive task they stop again
+when this turn ends. The two extra filled rounds per variant since the 20:56 checkpoint come from the last flush
+before the stop.
