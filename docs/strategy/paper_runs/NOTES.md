@@ -102,3 +102,15 @@ No parameter was changed: the running variants stay as approved. Possible fixes,
 so needing a fresh out-of-sample check: skip the first 60 s of a round (window 240 s), or require a tight spread
 (ask - bid <= 0.03) before a taker entry. Waiting on the user.
 Open issue: R2 taker enters at the open of 5-minute rounds on a thin, wide book and fills far below the 0.85 band (31 of 228 settled taker fills); see NOTES.md 2026-12-19 17:16. Parameters unchanged pending the user's decision.
+
+## 2026-12-19 18:37 UTC: first stage check (is the run healthy?)
+
+Since the keepalive started (14:54): yes, apart from the platform restart at 17:14 (about 5 minutes lost). Both loops
+ran 14:54-17:09 and 17:14-now, flushed every 5 minutes, reconnects 0-6 per chunk (about 95 per 2.3 h on 12-18).
+Before 14:54: no. Paper data so far covers about 6.3 of the 24.8 hours since 12-18 17:52 (25%), because the
+machine stopped between turns until the keepalive was approved.
+Totals (all chunks, leftovers settled from Gamma; simulation only):
+taker 303 rounds filled, +17.51 USDC, +0.58 cents/share, +0.007 per USDC, per-round mean +0.058 USDC, t 0.25;
+maker 217 rounds filled, -39.40 USDC, -1.96 cents/share, -0.023 per USDC, per-round mean -0.182 USDC, t -0.67.
+Same sign as the stage F backtest (taker +0.99 cents/share, t 0.66; maker -0.82, t -0.47) and well inside noise;
+the comparison is for the mid-term check after 12-25. The open issue of 17:16 still stands.
