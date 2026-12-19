@@ -46,3 +46,10 @@ as Down, which matches the paper settlements. Data API trades show the reversal:
 around 00:38:40 and fell to 0.01-0.12 in the last 20 seconds. So these are real market moves, not a fill or
 settlement fault: several assets reversing in the same round is the correlated tail the backtest also shows (a lost
 round costs 85-91 cents per share; per-round standard errors are clustered by end time for this reason).
+
+## 2026-12-19 12:37 UTC: scheduled check
+
+Same as before: fresh boot, loops last flushed about 06:42, no paper data from about 06:42 to 12:37 (about 5 h 55 min);
+both loops restarted. The 06:42 chunk holds one 5-minute round per variant plus one more: taker 5 fills (one loss),
+maker 2 fills plus a 2.1-share partial (one loss). Nothing else unusual; one taker fill was at 0.74, below the 0.85
+band, the known case of the taker filling at the next printed ask (stage F report).
