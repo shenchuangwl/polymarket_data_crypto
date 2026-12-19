@@ -60,6 +60,9 @@ for v in sorted(p.name for p in dest.iterdir() if p.is_dir()):
                  f"{tot.get('cents_per_share', float('nan')):.2f} cents/share, t {tot.get('t', float('nan')):.2f}")
 lines += ["", "Findings: " + ("; ".join(notes) if notes else "none"), "",
           "Keepalive: " + os.environ.get("KEEPALIVE", "none") + ".",
+          ] + [f"Open issue: {ln.split('Open issue:', 1)[1].strip()}" for ln in
+               ((dest / "NOTES.md").read_text(encoding="utf-8").splitlines() if (dest / "NOTES.md").exists() else [])
+               if ln.startswith("Open issue:")] + [
           "Combined results: paper_summary.md (all chunks, per UTC day).",
           "Run notes (kept by hand): NOTES.md."]
 (dest / "STATUS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
