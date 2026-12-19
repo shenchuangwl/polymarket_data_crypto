@@ -53,3 +53,13 @@ Same as before: fresh boot, loops last flushed about 06:42, no paper data from a
 both loops restarted. The 06:42 chunk holds one 5-minute round per variant plus one more: taker 5 fills (one loss),
 maker 2 fills plus a 2.1-share partial (one loss). Nothing else unusual; one taker fill was at 0.74, below the 0.85
 band, the known case of the taker filling at the next printed ask (stage F report).
+
+## 2026-12-19 14:53 UTC: continuous run in the cloud approved
+
+The user chose to renew the keepalive every 2 hours. At 14:53 the machine had just booted; the loops restarted at
+12:37 had run until about 12:42 without reaching their first flush (every 300 s), so that window left no data.
+No paper data from about 06:42 to 14:54. Both loops were restarted at 14:54 and a background task (sleep 7080, about
+1 h 58 min) now keeps the machine up; it is renewed when it ends, and the 6-hourly checks go on as before.
+STATUS.md now shows the keepalive window, flags a machine booted in the last 10 minutes and a missing keepalive task.
+If a renewal is missed, the loops stop with the machine and the next check restarts them; that is written here.
+Exports are now byte-stable (gzip mtime 0); this commit rewrites the earlier chunk files once, data unchanged.
