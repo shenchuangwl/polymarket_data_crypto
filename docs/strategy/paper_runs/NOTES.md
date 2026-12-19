@@ -71,3 +71,34 @@ task was running (uptime 0 min at 17:14), so the task and both loops stopped. La
 of paper data are lost; positions open at that flush are settled from Gamma by paper-report --settle. Loops restarted
 and a new keepalive started at 17:14. So a keepalive task does not protect against every restart; each one costs the
 minutes since the last flush (at most 5) plus the time until the next turn of this session.
+
+## 2026-12-19 17:30 UTC: the 14:54-17:09 chunk lost money; R2 taker enters at round open on a wide book
+
+Chunk 20261219T145356Z: taker 108 fills, 104 settled in the run, 82 won / 22 lost, -25.19 USDC; maker 83 fills,
+81 settled, 67 won / 14 lost, -32.96 USDC. Losing rounds spread over the two hours (up to three assets in one round:
+16:25 and 16:55). Spot-checked six losses of 16:25 and 16:55 on Gamma: resolutions match the paper settlements.
+
+Finding (a model problem, not a market fault): 34 of the 108 taker fills were below 0.84, down to 0.52. Every one
+looked at had been placed with 299-300 s left, i.e. at the open of the 5-minute round. R2 taker checks only the
+leader's ask against [0.85, 0.95]; at round open the live book is thin and wide (ask about 0.85 with a low bid), so
+the "leader" is really near 50/50, and 0.35-0.6 s later the ask has dropped and the simulated taker fills there.
+Placement time vs result, fills settled inside the runs (all paper chunks up to 17:09; leftovers not included):
+
+| variant | time left at placement | fills | mean fill | win rate | pnl USDC | cents/share |
+|---|---|---|---|---|---|---|
+| taker | <= 240 s | 169 | 0.858 | 0.858 | -3.70 | -0.22 |
+| taker | 240-280 s | 28 | 0.854 | 0.821 | -9.84 | -3.52 |
+| taker | 280-300 s (round open) | 31 | 0.662 | 0.645 | -5.75 | -1.86 |
+| maker | <= 240 s | 143 | 0.856 | 0.825 | -61.75 | -4.73 |
+| maker | 240-280 s | 19 | 0.854 | 0.895 | 5.81 | 3.29 |
+| maker | 280-300 s (round open) | 2 | 0.850 | 0.500 | -7.00 | -35.00 |
+
+The same split of the standard backtest (stage F, 2026-11-16 to 12-17): taker round-open fills 22 of 680 (mean
+fill 0.870, +2.01 cents/share), no taker fill below 0.84 at round open from that cause; the 240-300 s part is weak
+in both backtest variants (taker 240-280 s -3.42, maker -11.23 cents/share). So round-open entries on a wide book are
+a live-only artifact (replay prices come from real prints), and they are not the main source of this chunk's loss:
+most of it is ordinary losing rounds at 0.85-0.87 and maker fills taken just before reversals.
+No parameter was changed: the running variants stay as approved. Possible fixes, both chosen after seeing data and
+so needing a fresh out-of-sample check: skip the first 60 s of a round (window 240 s), or require a tight spread
+(ask - bid <= 0.03) before a taker entry. Waiting on the user.
+Open issue: R2 taker enters at the open of 5-minute rounds on a thin, wide book and fills far below the 0.85 band (31 of 228 settled taker fills); see NOTES.md 2026-12-19 17:30. Parameters unchanged pending the user's decision.
