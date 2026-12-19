@@ -53,7 +53,8 @@ for v in sorted(p.name for p in dest.iterdir() if p.is_dir()):
                  f"all chunks: rounds filled {int(tot.get('rounds_filled', 0))}, pnl {tot.get('pnl', 0):.2f} USDC, "
                  f"{tot.get('cents_per_share', float('nan')):.2f} cents/share, t {tot.get('t', float('nan')):.2f}")
 lines += ["", "Findings: " + ("; ".join(notes) if notes else "none"), "",
-          "Combined results: paper_summary.md (all chunks, per UTC day)."]
+          "Combined results: paper_summary.md (all chunks, per UTC day).",
+          "Run notes (kept by hand): NOTES.md."]
 (dest / "STATUS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 print("\n".join(lines))
 PYEOF
