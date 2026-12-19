@@ -63,3 +63,11 @@ No paper data from about 06:42 to 14:54. Both loops were restarted at 14:54 and 
 STATUS.md now shows the keepalive window, flags a machine booted in the last 10 minutes and a missing keepalive task.
 If a renewal is missed, the loops stop with the machine and the next check restarts them; that is written here.
 Exports are now byte-stable (gzip mtime 0); this commit rewrites the earlier chunk files once, data unchanged.
+
+## 2026-12-19 17:14 UTC: machine restarted during a keepalive task
+
+The keepalive renewed at 16:52 held only until about 17:14: the container was restarted by the platform while the
+task was running (uptime 0 min at 17:14), so the task and both loops stopped. Last flush 17:09:25, so about 5 minutes
+of paper data are lost; positions open at that flush are settled from Gamma by paper-report --settle. Loops restarted
+and a new keepalive started at 17:14. So a keepalive task does not protect against every restart; each one costs the
+minutes since the last flush (at most 5) plus the time until the next turn of this session.
