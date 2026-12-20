@@ -8,7 +8,7 @@ Last check: 2026-12-20T12:37:26Z. Simulation only (no orders, no keys).
 
 Findings: none
 
-Keepalive: keepalive started 2026-12-20T08:06:22Z, ends about 2026-12-20T10:04:22Z.
+Keepalive: keepalive started 2026-12-20T12:02:37Z, ends about 2026-12-20T14:00:37Z.
 Variant added: r2_taker_5m_skip60 (R2 taker, enters only with 240 s or less left in a 5-minute round), started 2026-12-20 06:14:30 UTC, code commit 8de153d; compare with r2_taker_5m from 2026-12-21 00:00 UTC (NOTES.md 2026-12-20 06:14).
 Combined results: paper_summary.md (all chunks, per UTC day).
 Run notes (kept by hand): NOTES.md.

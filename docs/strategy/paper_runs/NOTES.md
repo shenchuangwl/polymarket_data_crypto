@@ -201,3 +201,19 @@ r2_taker_5m trades again on 12-20 after the stop fix (4 orders in the new chunk)
 r2_taker_5m_skip60 after 23 minutes: 16 filled rounds, 12 settled, all 12 won, +23.79 USDC. Far too few rounds to judge,
 and its t (16.39) means nothing with no losses yet. 4 of its 16 fills were below 0.85 (lowest 0.78), so some fills
 below the band still happen when it enters at 240 s left.
+
+## 2026-12-20 12:37 UTC: scheduled check
+
+Healthy: three loops running, the 12:14 and 12:29 chunk starts were the normal 6-hour boundaries (no restarts),
+journals had no gap over 7 minutes between 07:00 and 11:20 while the wallet research fetch ran, findings none.
+Keepalive renewed at 10:04 and 12:02 (until about 14:00); logs/keepalive.txt had not been updated at those renewals,
+so STATUS.md showed the 08:06 one; fixed by hand in STATUS.md, the next check rewrites it.
+
+Daily loss stops on 12-20 (each stop is per variant, UTC day, settled PnL by round end):
+- r2_taker_5m: resumed at 06:29 with -38.64 carried, stopped again at 07:37:26. 12-20 total -56.76 over 219 rounds
+  (the last fills before the stop settle after it, so the total passes -50).
+- r2_maker_5m: stopped since 04:35:49, 12-20 total -52.83 over 159 filled rounds.
+- r2_taker_5m_skip60: stopped at 09:21:08. Since its start at 06:14: 143 settled rounds, 117 won, 26 lost, -56.90 USDC
+  (-3.98 cents/share, t -1.14). Its +23.79 at 06:37 came from the first 12 rounds, all won.
+  In the same hours r2_taker_5m had 53 settled rounds, 40 won, 13 lost, -18.13 (it stopped earlier, at 07:37).
+- One day is too little to judge skip60; the comparison stays as planned, same days from 2026-12-21 00:00 UTC.
