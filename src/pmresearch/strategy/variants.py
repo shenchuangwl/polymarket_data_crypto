@@ -31,6 +31,14 @@ EXPLORATORY = {
     "r2_taker_5m_min090": _v(favorite={"enabled": True, "min_price": 0.90, "order_type": "taker"}),
 }
 VARIANTS.update(EXPLORATORY)
+# paper-trading variant added 2026-12-20 at the user's request: in the live paper run R2 taker bought at the open of
+# 5-minute rounds on a thin, wide book and filled far below the band (docs/strategy/paper_runs/NOTES.md, 2026-12-19
+# 17:16), so this one only enters in the last 240 s of a round. Chosen after seeing that data, so it is judged only on
+# what it does from its own start onward; r2_taker_5m keeps running unchanged next to it.
+PAPER = {
+    "r2_taker_5m_skip60": _v(favorite={"enabled": True, "order_type": "taker", "window_s": 240.0}),
+}
+VARIANTS.update(PAPER)
 
 
 def overrides_for(name: str) -> dict:

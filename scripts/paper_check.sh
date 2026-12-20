@@ -8,7 +8,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 UNTIL="${1:-2027-01-01}"
 PUSH=1; [ "${2:-}" = "--no-push" ] && PUSH=0
-VARIANTS="r2_taker_5m r2_maker_5m"
+VARIANTS="r2_taker_5m r2_maker_5m r2_taker_5m_skip60"   # skip60 added 2026-12-20 (see NOTES.md)
 ROOT="reports/generated/paper"
 DEST="docs/strategy/paper_runs"
 PY=".venv/bin/python"
@@ -60,9 +60,9 @@ for v in sorted(p.name for p in dest.iterdir() if p.is_dir()):
                  f"{tot.get('cents_per_share', float('nan')):.2f} cents/share, t {tot.get('t', float('nan')):.2f}")
 lines += ["", "Findings: " + ("; ".join(notes) if notes else "none"), "",
           "Keepalive: " + os.environ.get("KEEPALIVE", "none") + ".",
-          ] + [f"Open issue: {ln.split('Open issue:', 1)[1].strip()}" for ln in
+          ] + [ln.strip() for ln in   # lines of NOTES.md that start with these are copied here
                ((dest / "NOTES.md").read_text(encoding="utf-8").splitlines() if (dest / "NOTES.md").exists() else [])
-               if ln.startswith("Open issue:")] + [
+               if ln.startswith(("Variant added:", "Open issue:"))] + [
           "Combined results: paper_summary.md (all chunks, per UTC day).",
           "Run notes (kept by hand): NOTES.md."]
 (dest / "STATUS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")

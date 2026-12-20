@@ -376,3 +376,28 @@ def test_paper_skips_markets_held_by_earlier_chunks(tmp_path):
     for c in ("c1", "c2"):
         pt.handle_rows([{"event_type": "book", "asset_id": f"{c}u", "best_bid": 0.88, "best_ask": 0.90}], t)
     assert [o.cid for o in pt.engine.broker.orders.values()] == ["c2"]   # c1 is held by the earlier chunk
+
+
+def test_skip60_variant_enters_only_in_the_last_240s(tmp_path):
+    import time as _time
+    from pmresearch.strategy.paper import PaperTrader, eligible_rows
+    from pmresearch.strategy.variants import STANDARD, overrides_for
+
+    class Cfg:
+        def get(self, key, default=None):
+            return {"url": "wss://example.invalid"} if key == "apis.clob.ws_market" else default
+
+    assert "r2_taker_5m_skip60" not in STANDARD               # not part of the standard backtest set
+    p = load_params(None, overrides_for("r2_taker_5m_skip60"))
+    assert p.favorite.window_s == 240.0 and p.favorite.order_type == "taker" and not p.pair.enabled
+    pt = PaperTrader(Cfg(), p, tmp_path / "out")
+    now = _time.time()
+    mdf = pd.DataFrame([{"condition_id": c, "end_date": pd.Timestamp(now + secs, unit="s").tz_localize(None),
+                         "is_updown": True, "cadence": "5m", "crypto_asset": "BTC", "token_ids": f'["{c}u", "{c}d"]',
+                         "outcomes": '["Up", "Down"]', "question": "q", "closed": False}
+                        for c, secs in (("open", 290), ("late", 200))])
+    pt.add_rows(eligible_rows(mdf, p))
+    t = now + 10                                             # 280 s left in "open", 190 s left in "late"
+    for c in ("open", "late"):
+        pt.handle_rows([{"event_type": "book", "asset_id": f"{c}u", "best_bid": 0.88, "best_ask": 0.90}], t)
+    assert [o.cid for o in pt.engine.broker.orders.values()] == ["late"]
