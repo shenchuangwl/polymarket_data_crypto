@@ -1,9 +1,9 @@
 {
-  "messages": 15656098,
-  "prints": 183729,
-  "quotes": 53767367,
+  "messages": 16253419,
+  "prints": 190577,
+  "quotes": 55799149,
   "reconnects": 6,
-  "discoveries": 345,
+  "discoveries": 359,
   "carried_day_pnl": {
     "2026-12-18": 28.2408,
     "2026-12-19": -112.0904,
@@ -11,7 +11,7 @@
   },
   "skipped_held_markets": 521,
   "tracked_markets": 316,
-  "settled": 276,
+  "settled": 288,
   "unresolved_with_positions": 0,
   "orders": 141,
   "fills": 143

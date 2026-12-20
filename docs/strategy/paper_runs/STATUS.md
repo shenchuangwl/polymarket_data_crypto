@@ -1,10 +1,10 @@
 # Paper run status
 
-Last check: 2026-12-20T06:19:47Z. Simulation only (no orders, no keys).
+Last check: 2026-12-20T06:37:47Z. Simulation only (no orders, no keys).
 
-- r2_maker_5m: 10 chunks; latest 20261220T002900Z (reconnects 9, orders 197, fills 372); all chunks: rounds filled 484, pnl -196.31 USDC, -4.30 cents/share, t -1.98
-- r2_taker_5m: 10 chunks; latest 20261220T002900Z (reconnects 6, orders 141, fills 143); all chunks: rounds filled 662, pnl -111.49 USDC, -1.68 cents/share, t -0.95
-- r2_taker_5m_skip60: 1 chunks; latest 20261220T061430Z (reconnects 0, orders 4, fills 4); all chunks: rounds filled 0, pnl 0.00 USDC, nan cents/share, t nan
+- r2_maker_5m: 11 chunks; latest 20261220T062911Z (reconnects 0, orders 0, fills 0); all chunks: rounds filled 484, pnl -196.31 USDC, -4.30 cents/share, t -1.98
+- r2_taker_5m: 11 chunks; latest 20261220T062910Z (reconnects 0, orders 4, fills 4); all chunks: rounds filled 666, pnl -114.00 USDC, -1.71 cents/share, t -0.97
+- r2_taker_5m_skip60: 1 chunks; latest 20261220T061430Z (reconnects 0, orders 16, fills 16); all chunks: rounds filled 16, pnl 23.79 USDC, 14.87 cents/share, t 16.39
 
 Findings: none
 
