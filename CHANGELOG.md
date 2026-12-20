@@ -6,6 +6,7 @@
 ## [未发布]
 
 ### 新增
+- 高盈利钱包研究（链上核对第二轮，只读）：`scripts/wallet_chain_settlement.py` 把 Data API 的拆分、合并、赎回、转换记录按交易和链上结算资金流（CTF、NegRiskAdapter 及其包装抵押品、V2 适配器、V3 模块、批量赎回、pUSD 铸造）逐笔对上，对不上的按回执分类（先看结算合约自己的事件，再看钱包的持仓和抵押品流向）；`--pnl` 用全部抵押品转账算链上现金流盈亏（余额 + 持仓现值 + 提现 − 充值，V2 以后由别人付款铸给钱包的 pUSD 算充值）并与官方 `economic_pnl` 比较；`--tokens` 列出和非 Polymarket 地址之间的持仓转移。`scripts/wallet_chain_links.py` 对读不完全部历史的钱包（B 层、样本外地址）逐对查询它和所有已知地址之间的转账、读所有者地址和首末交易日附近的转账，并给样本外地址做交易画像。结果写进 `docs/wallet_research/W2_chain.md` 第 11 节和表 16 到 20。
 - 高盈利钱包研究（链上核对，只读）：`pmresearch/chain_receipts.py` 读交易回执（缓存在 `data/chain_receipts/`），按交易所源码的事件语义判断钱包每个订单是挂单还是吃单（订单的 OrderFilled 里 `taker` 等于发出事件的合约就是吃单），给出对手方及其各自的成交额、订单被收的手续费和 V1 费用模块（exchange-fee-module）在同一笔交易里的退款（净手续费）；另读抵押品转账历史（`alchemy_getAssetTransfers`）和钱包所有者（Safe `getOwners()`、`owner()`）。四个脚本：`scripts/wallet_chain_roles.py` 抽样核对推断的挂单/吃单（A 层按天、B 层按小时抽样，按笔数加权，按天或小时聚类的区间），`scripts/wallet_chain_orders.py` 按订单哈希还原订单（限价、成交次数、离开盘和结束的秒数、对手方），`scripts/wallet_chain_funding.py` 查资金来源、去向和钱包间转账（用回执区分成交结算与普通转账，按对手方自身的活跃度排除交易所、路由和奖励发放地址），`scripts/wallet_chain_tables.py` 生成证据表 `docs/wallet_research/W2_chain_tables.md`。输入名单 `docs/wallet_research/chain_wallets.csv`，报告 `docs/wallet_research/W2_chain.md`。
 - 高盈利钱包研究（阶段 W2，只读公开接口）：`scripts/wallet_fill_timing.py` 统计每笔买入离市场结束的秒数及各时段的胜率和每份盈亏；`scripts/wallet_markout.py` 抽样看成交后 10 秒、60 秒、300 秒和结算时同一结果的价格（按市场取公开成交记录，并发请求，存档写入加锁）；`scripts/wallet_w2_evidence.py` 用画像结果生成每个地址的证据卡和带人工归类的汇总表。
 - 高盈利钱包研究（阶段 W1，只读公开接口）：`scripts/wallet_candidates.py` 从全部历史 Crypto 排行榜和官方统计生成候选名单、官方日序列和高频钱包的 3 天窗口；`scripts/fetch_wallet_window.py` 只抓窗口内的成交；`scripts/wallet_sample.py` 对账、算 Crypto 占比（另加一组补充关键词，不改已存的市场分类）、可观测指标和估计的吃单比例，并生成报告表格。
@@ -79,6 +80,7 @@
 - JSON-RPC 方法白名单加入只读的 `eth_getTransactionReceipt`、`eth_getCode`、`eth_call`（只用于 `getOwners()`、`owner()`）和 `alchemy_getAssetTransfers`。
 - `chain.contracts` 加入 py-sdk `environments.py` 列出的 `exchange_v3`（0xe3333700…）、`position_manager`、`protocol_v2_router`、各 module、存款钱包工厂/beacon/实现、`proxy_implementation` 和 `relay_hub`；`exchange_v3` 发出与 V2 相同的 OrderFilled / OrdersMatched / FeeCharged，已加入这三个事件的合约列表，`position_manager` 加入 TransferSingle / TransferBatch。此前 2026-12 经 `exchange_v3` 成交的记录会被漏掉。
 - `chain.contracts` 加入链上观察到的 V1 费用模块 `fee_module_v1`、`negrisk_fee_module_v1`（`verified: false`，地址未见于官方列表），`chain.events` 加入 `fee_refunded_v1`（exchange-fee-module @1a3c31c 的 `FeeRefunded`）；`decode_log` 解码该事件。
+- `chain.contracts` 加入 neg-risk-ctf-adapter @f78b35b `addresses.json` 列出的包装抵押品、operator、vault、UMA 适配器和费用模块，NegRiskAdapter 源码里的 NO 代币销毁地址 `negrisk_no_token_burn`（0xa5ef39c3…，转换时 NO 代币转到这里，此前会被当成普通对手方），以及链上观察到的 pUSD 储备、两个批量赎回合约（均 `verified: false`）；`chain.events` 加入 NegRiskAdapter 的 PositionSplit / PositionsMerge / PositionsConverted / PayoutRedemption，`decode_log` 解码这四个事件。
 - 钱包抓取放宽：`phases.wallet_fetch_max_pages` 由 20 改为 1000（抽样中最重的钱包全部历史约 500 页 activity）；
   `incremental.trades_slice_seconds` 由 7 天改为 30 天（空分片也要花 1 页，180 天由 26 片减为 6 片）。
 - `run-phase 3` 按 `phases.wallet_since`（默认 `all`）抓取全部历史，因为评分要求盈亏能与 API 的全部历史对账；并在之后执行

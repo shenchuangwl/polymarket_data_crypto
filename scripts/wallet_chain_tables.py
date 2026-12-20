@@ -14,6 +14,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from pmresearch.chain_receipts import infra_addresses
+from pmresearch.config import load_config
 from pmresearch.profile import _md
 from wallet_chain_common import OUT, load_wallets
 
@@ -277,6 +279,111 @@ def lookup_tables(d: Path, wallets: list[dict]) -> list[str]:
     return out
 
 
+# W1 table 1 "local ledger" (scripts/wallet_sample.py on the W1 database) for the wallets W1 could not reconcile
+W1_LOCAL = {"0x55be7aa03ecfbe37aa5460db791205f7ac9ddca3": 1318432, "0x4a38e6e0330c2463fb5ac2188a620634039abfe8": 855555,
+            "0xf705fa045201391d9632b7f3cde06a5e24453ca7": 3578417, "0xd189664c5308903476f9f079820431e4fd7d06f4": 3255576,
+            "0xd69be738370bc835e854a447f2a8d96619f91ed8": 782124, "0xbd027484ac08dd72d33de877fdb7b1d1fc59aba7": 680863}
+
+
+def settlement_tables(d: Path, tier: dict[str, str] | None = None, infra: dict[str, str] | None = None) -> list[str]:
+    if not (d / "settlement_summary.csv").exists():
+        return []
+    sm = pd.read_csv(d / "settlement_summary.csv")
+    un = pd.read_csv(d / "settlement_unmatched.csv")
+    out = ["## Table 16. Splits, merges, redemptions and conversions: Data API rows vs on-chain settlement flows", "",
+           "Settlement flow = a collateral transfer between the wallet and CTF, the NegRiskAdapter or its wrapped "
+           "collateral, the V2 collateral adapters, the V3 position manager / modules, the batch redeemer, the "
+           "auto-redeem operator, the pUSD contract or the zero address (pUSD mints). chain-only = such a transaction "
+           "with no API row of the four types (deposits, withdrawals and pUSD wraps land here); API-only = a paid API "
+           "row with no such flow; API-only zero = an API row with amount 0 (no money moves; mostly REDEEM, inferred "
+           "to be losing positions, receipts not read). Type check = a random "
+           "sample of matched transactions re-classed from the receipt (the contracts' own events, else the wallet's "
+           "token and collateral flows) agrees with the API type.", ""]
+    cols = ["name", "mode", "settlement_txs_chain", "matched_txs", "chain_only_txs", "api_only_txs",
+            "api_only_zero_txs", "type_check", "matched_amount_diff_usd", "api_split_usd", "api_merge_usd",
+            "api_redeem_usd", "api_conversion_usd", "chain_only_split_usd", "chain_only_merge_usd",
+            "chain_only_redeem_usd", "chain_only_convert_usd"]
+    out += [_md(sm[cols]), ""]
+    agg = un.groupby(["side", "kind"], dropna=False).agg(txs=("txs", "sum"), usd=("net_usd", "sum")).reset_index()
+    out += ["Unmatched transactions by receipt class (all wallets):", "", _md(agg), ""]
+    if (d / "cash_pnl.csv").exists():
+        cp = pd.read_csv(d / "cash_pnl.csv")
+        cp["gap_vs_official"] = (cp["cash_pnl"] / cp["official_economic_pnl"] - 1).map(lambda x: pct(x, 1))
+        cp["w1_local_ledger"] = cp["wallet"].map(W1_LOCAL)
+        lo = cp[["cash_pnl", "cash_pnl_if_unclassified_funding"]].min(axis=1)
+        hi = cp[["cash_pnl", "cash_pnl_if_unclassified_funding"]].max(axis=1)
+        cp["official_within_bound"] = (cp["official_economic_pnl"] >= lo - 1) & (cp["official_economic_pnl"] <= hi + 1)
+        out += ["## Table 17. Cash-flow PnL on-chain vs the official economic PnL", "",
+                "cash_pnl = collateral balance now + value of positions still held (Data API OPEN / REDEEMABLE / "
+                "MERGEABLE) + withdrawals - deposits. Deposits / withdrawals = plain transfers (receipt without "
+                "OrderFilled) with non-Polymarket addresses, plus pUSD mints paid by someone else and unwraps paid "
+                "to someone else; payout distributors count as income. Transfers left unclassified (below the "
+                "receipt threshold) give the bound: cash_pnl_if_unclassified_funding. Outcome tokens moved to or "
+                "from other wallets are not valued (see Table 20). w1_local_ledger: W1 table 1, only for the wallets "
+                "W1 could not reconcile.", "",
+                _md(cp[["name", "cash_pnl", "cash_pnl_if_unclassified_funding", "official_economic_pnl",
+                        "gap_vs_official", "official_within_bound", "w1_local_ledger", "deposits", "withdrawals",
+                        "deposits_via_pusd_mint", "balance_now", "held_positions", "income_from_payers",
+                        "unclassified_in", "unclassified_out"]]), ""]
+        g = (cp["cash_pnl"] / cp["official_economic_pnl"] - 1).abs()
+        gb = (cp["cash_pnl_if_unclassified_funding"] / cp["official_economic_pnl"] - 1).abs()
+        a = cp["wallet"].str.lower().map(tier or {}).eq("A")
+
+        def counts(x):
+            return (f"within 1% {int((x < 0.01).sum())}, within 2% {int((x < 0.02).sum())}, within 5% "
+                    f"{int((x < 0.05).sum())}, median absolute gap {pct(float(x.median()), 2)}")
+        out += [f"Tier A ({int(a.sum())}): {counts(g[a])}. Same wallets with unclassified transfers counted as "
+                f"deposits / withdrawals instead: {counts(gb[a])}. All {len(cp)} rows incl. the wallets W1 "
+                f"excluded: {counts(g)}. Held positions are valued with the Data API, so this is not fully "
+                "independent of the official numbers.", ""]
+    if (d / "token_transfers.csv").exists():
+        tt = pd.read_csv(d / "token_transfers.csv")
+        n0 = len(tt)
+        tt = tt[~tt["cp"].str.lower().isin(set(infra or {}))]      # e.g. the NegRiskAdapter NO-token burn address
+        dropped = n0 - len(tt)
+        tt = tt.sort_values("shares", ascending=False)
+        tt["first"], tt["last"] = tt["first"].str[:10], tt["last"].str[:10]
+        out += ["## Table 20. Outcome-token transfers with non-Polymarket addresses (largest counterparties)", "",
+                "trade receipts = shares in the largest transactions whose receipt holds an OrderFilled (V2/V3 "
+                "fills move tokens peer to peer); transfer receipts = shares in the largest transactions without "
+                "one (only the 5 largest transactions of the 30 largest pairs per direction were read). "
+                f"{dropped} rows with configured Polymarket contracts removed (the NegRiskAdapter NO-token burn "
+                "address 0xa5ef39c3 receives converted NO tokens: those are neg-risk conversions). The 0xd69be738 "
+                "out rows go to contracts 0xd69be7 itself called; the tokens were losing outcomes of resolved "
+                "markets.", "",
+                _md(tt.groupby("name").head(4)[["name", "direction", "cp", "cp_name", "legs", "shares", "first",
+                                                 "last", "shares_in_trade_receipts", "shares_in_transfer_receipts"]]),
+                ""]
+    return out
+
+
+def links_b_tables(d: Path) -> list[str]:
+    if not (d / "links.csv").exists():
+        return []
+    lk = pd.read_csv(d / "links.csv")
+    lk["first"], lk["last"] = lk["first"].astype(str).str[:10], lk["last"].astype(str).str[:10]
+    out = ["## Table 18. Tier B wallets and 0x06dc5182: transfers with known entities (targeted queries)", "",
+           "Known entities: the 48 sample wallets, their owner addresses, private shared counterparties and the "
+           "archived lookup addresses. receipt_classes: up to 20 largest transactions read (transfer = no "
+           "OrderFilled).", "", _md(lk[["target", "asset", "from", "to", "n", "value", "first", "last",
+                                       "receipt_classes"]]), ""]
+    if (d / "window_cps.csv").exists():
+        w = pd.read_csv(d / "window_cps.csv")
+        big = w[(w["value"] >= 1000) & w["source"].str.startswith("window")]
+        g = (big.groupby(["target", "cp", "direction"])
+             .agg(n=("value", "size"), usd=("value", "sum"), known=("cp_known", "first"),
+                  tx_class=("tx_class", lambda x: ",".join(sorted(set(x.dropna())))),
+                  distinct_cps=("distinct_cps", "first"), max_recipients=("max_recipients_per_tx", "first"))
+             .reset_index().sort_values(["target", "usd"], ascending=[True, False]))
+        out += ["## Table 19. Tier B wallets and 0x06dc5182: counterparties of $1,000+ in the windows around the first "
+                "and last trading day", "", _md(g), ""]
+    if (d / "profiles.csv").exists():
+        pr = pd.read_csv(d / "profiles.csv").T.reset_index()
+        pr.columns = ["field", "value"]
+        out += ["Profile (Data API, newest 400,000 activity rows):", "", _md(pr), ""]
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--chain", default=str(OUT))
@@ -295,6 +402,9 @@ def main() -> int:
     md += e1_tables(chain / "orders_e1")
     md += funding_tables(chain / "funding", wallets)
     md += lookup_tables(chain / "funding", wallets)
+    tier = {str(w["wallet"]).lower(): str(w.get("tier") or "") for w in wallets}
+    md += settlement_tables(chain / "settlement", tier, infra_addresses(load_config()))
+    md += links_b_tables(chain / "links_b")
     Path(a.out).write_text("\n".join(md), encoding="utf-8")
     print(f"written {a.out}")
     return 0

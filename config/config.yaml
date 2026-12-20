@@ -275,6 +275,21 @@ chain:
     # found in an official address list.
     fee_module_v1:         {address: "0xe3f18acc55091e2c48d883fc8c8413319d4ab7b0", verified: false, source: "observed 2026-12-20: emits FeeRefunded; tx.to of ctf_exchange_v1 matches"}
     negrisk_fee_module_v1: {address: "0xb768891e3130f6df18214ac804d4db76c2c37730", verified: false, source: "observed 2026-12-20: emits FeeRefunded; tx.to of negrisk_exchange_v1 matches"}
+    # Polymarket/neg-risk-ctf-adapter @f78b35b addresses.json (chain 137): wrapped collateral pays out neg-risk merges
+    # and redemptions in USDC.e; the others are its operator, vault, UMA adapter and fee module.
+    negrisk_wrapped_collateral: {address: "0x3A3BD7bb9528E159577F7C2e685CC81A765002E2", verified: true, source: "neg-risk-ctf-adapter @f78b35b addresses.json negRiskWrappedCollateral"}
+    negrisk_operator:      {address: "0x71523d0f655B41E805Cec45b17163f528B59B820", verified: true, source: "neg-risk-ctf-adapter @f78b35b addresses.json negRiskOperator"}
+    negrisk_vault:         {address: "0x7f67327E88c258932D7d8f72950bE0d46975E11D", verified: true, source: "neg-risk-ctf-adapter @f78b35b addresses.json negRiskVault"}
+    negrisk_uma_ctf_adapter: {address: "0x2F5e3684cb1F318ec51b00Edba38d79Ac2c0aA9d", verified: true, source: "neg-risk-ctf-adapter @f78b35b addresses.json negRiskUmaCtfAdapter"}
+    negrisk_fee_module:    {address: "0x78769D50Be1763ed1CA0D5E878D93f05aabff29e", verified: true, source: "neg-risk-ctf-adapter @f78b35b addresses.json negRiskFeeModule"}
+    # NegRiskAdapter.NO_TOKEN_BURN_ADDRESS (neg-risk-ctf-adapter @f78b35b src/NegRiskAdapter.sol line 54): convertPositions
+    # sends the converted NO tokens here; = first 20 bytes of keccak256("NO_TOKEN_BURN_ADDRESS").
+    negrisk_no_token_burn: {address: "0xa5ef39c3d3e10d0b270233af41cac69796b12966", verified: true, source: "Polymarket/neg-risk-ctf-adapter @f78b35b src/NegRiskAdapter.sol NO_TOKEN_BURN_ADDRESS"}
+    # pUSD reserve (observed, not in an official list): the pUSD contract sends it the USDC.e backing on every mint and it
+    # pays USDC.e out on unwraps (receipts of 2026-05..12 wraps and unwraps).
+    pusd_reserve_observed: {address: "0xc417fd8e9661c0d2120b64a04bb3278c17e99db1", verified: false, source: "observed 2026-12-20: receives USDC.e from the pUSD contract on mints, pays USDC.e on unwraps"}
+    batch_redeemer_observed: {address: "0x05cd9922a5d37fae921fc5dee280a9dbc4c3b393", verified: false, source: "observed 2026-12-20: pays redemption proceeds to up to 35 wallets per transaction (tx.to 0x84ba8962...), matching Data API REDEEM rows"}
+    batch_redeemer_v1_positions_observed: {address: "0xf3cfb6a6ebfeb51876289eb235719eb1c65252b0", verified: false, source: "observed 2026-12-20: takes wallets' CTF tokens, redeems them with the CTF and mints the proceeds to each wallet as pUSD (2026-05..07 receipts)"}
     # --- legacy (V1) stack, needed for historical logs
     ctf_exchange_v1:       {address: "0x4bFb41d5B3570DeFd03C39a9A4D8dE6Bd8B8982E", verified: true, source: "ctf-exchange README (Polygon); py-clob-client config.py (archived)"}
     negrisk_exchange_v1:   {address: "0xC5d563A36AE78145C45a50134d48A1215220f80a", verified: true, source: "neg-risk-ctf-adapter addresses.json; py-clob-client config.py"}
@@ -297,6 +312,11 @@ chain:
     orders_matched_v1:  {signature: "OrdersMatched(bytes32,address,uint256,uint256,uint256,uint256)", contracts: [ctf_exchange_v1, negrisk_exchange_v1], wallet_topics: [2], verified: true, source: "Polymarket/ctf-exchange @ed5c770 src/exchange/interfaces/ITrading.sol"}
     fee_charged_v1:     {signature: "FeeCharged(address,uint256,uint256)", contracts: [ctf_exchange_v1, negrisk_exchange_v1], wallet_topics: [], verified: true, source: "Polymarket/ctf-exchange @ed5c770 src/exchange/interfaces/IFees.sol"}
     fee_refunded_v1:    {signature: "FeeRefunded(bytes32,address,uint256,uint256,uint256)", contracts: [fee_module_v1, negrisk_fee_module_v1], wallet_topics: [2], verified: true, source: "Polymarket/exchange-fee-module @1a3c31c src/interfaces/IFeeModule.sol (orderHash, to, feeCharged indexed; data: id, refund)"}
+    # --- NegRiskAdapter (Polymarket/neg-risk-ctf-adapter @f78b35b src/interfaces/INegRiskAdapter.sol): stakeholder = the user
+    negrisk_position_split:      {signature: "PositionSplit(address,bytes32,uint256)", contracts: [negrisk_adapter], wallet_topics: [1], verified: true, source: "Polymarket/neg-risk-ctf-adapter @f78b35b src/interfaces/INegRiskAdapter.sol"}
+    negrisk_positions_merge:     {signature: "PositionsMerge(address,bytes32,uint256)", contracts: [negrisk_adapter], wallet_topics: [1], verified: true, source: "Polymarket/neg-risk-ctf-adapter @f78b35b src/interfaces/INegRiskAdapter.sol"}
+    negrisk_positions_converted: {signature: "PositionsConverted(address,bytes32,uint256,uint256)", contracts: [negrisk_adapter], wallet_topics: [1], verified: true, source: "Polymarket/neg-risk-ctf-adapter @f78b35b src/interfaces/INegRiskAdapter.sol (marketId, indexSet indexed; data: amount)"}
+    negrisk_payout_redemption:   {signature: "PayoutRedemption(address,bytes32,uint256[],uint256)", contracts: [negrisk_adapter], wallet_topics: [1], verified: true, source: "Polymarket/neg-risk-ctf-adapter @f78b35b src/interfaces/INegRiskAdapter.sol (amounts[], payout)"}
     # --- Conditional Tokens (ERC-1155) on the CTF contract
     transfer_single:    {signature: "TransferSingle(address,address,address,uint256,uint256)", contracts: [ctf, position_manager], wallet_topics: [2, 3], verified: true, source: "Polymarket/ctf-exchange-v2 @ccc0596 src/adapters/interfaces/IConditionalTokens.sol"}
     transfer_batch:     {signature: "TransferBatch(address,address,address,uint256[],uint256[])", contracts: [ctf, position_manager], wallet_topics: [2, 3], verified: true, source: "Polymarket/ctf-exchange-v2 @ccc0596 src/adapters/interfaces/IConditionalTokens.sol"}

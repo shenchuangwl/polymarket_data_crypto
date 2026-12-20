@@ -560,6 +560,7 @@ distinct_cps = distinct non-Polymarket counterparties in the address's own first
 | cp | code | entities | directions | transfer_usd | transfers_read | distinct_cps | max_recipients_per_tx | verdict |
 |---|---|---|---|---|---|---|---|---|
 | 0x4851a13a61c99688c68191e8e8a8755ea5b81e94 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 7 | in,out | 1.858e+06 | 4,000 | 27 | 1 | private (evidence) |
+| 0x06dc51826bc524d9a83770e7de9dd7e005b04524 | gnosis_safe_proxy | 5 | in,out | 1e+06 | 2,000 | 8 | 1 | private (evidence) |
 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | eoa_7702 | 4 | out | 3.5e+05 | 24 | 8 | 1 | private (evidence) |
 | 0xc2244117af4f1632c41c97b0615134a527ab724d | eoa_7702 | 4 | out | 8e+04 | 20 | 6 | 1 | private (evidence) |
 | 0x21504551452f4c4b67a1fbee6ba743a611cdba16 | gnosis_safe_proxy | 3 | in,out | 4.854e+05 | 4,000 | 3 | 1 | private (evidence) |
@@ -574,26 +575,28 @@ distinct_cps = distinct non-Polymarket counterparties in the address's own first
 | 0x550ced0c9c8bc83dcf1a5926acbfb1a9c2011549 | gnosis_safe_proxy | 2 | in | 1.168e+05 | 4,000 | 4 | 1 | private (evidence) |
 | 0x6f06f9436fbc17cdd396e5943a14865065c5515a | gnosis_safe_proxy | 2 | in,out | 5.5e+05 | 4,000 | 4 | 1 | private (evidence) |
 | 0x80e9d5d164d0917299c9efb18a739338c6cd7967 | gnosis_safe_proxy | 2 | in,out | 1.226e+05 | 4,000 | 5 | 1 | private (evidence) |
-| 0x3a3bd7bb9528e159577f7c2e685cc81a765002e2 | contract | 26 | in | 6.652e+06 | 4,000 | 113 | 1 | public (not evidence) |
+| 0xa1637e689a20a163ff07daab425c610c5ea44dd3 | gnosis_safe_proxy | 2 | in | 1.2e+05 | 4,000 | 4 | 1 | private (evidence) |
 | 0x4cd00e387622c35bddb9b4c962c136462338bc31 | contract | 23 | out | 1.153e+07 | 4,000 | 919 | 1 | public (not evidence) |
 | 0xf70da97812cb96acdf810712aa562db8dfa3dbef | eoa | 23 | in,out | 3.664e+06 | 4,000 | 857 | 1 | public (not evidence) |
 | 0xc288480574783bd7615170660d71753378159c47 | eoa_7702 | 20 | in | 1.398e+04 | 2,146 | 888 | 200 | public (not evidence) |
-| 0xc417fd8e9661c0d2120b64a04bb3278c17e99db1 | erc1967_proxy | 20 | in | 9.774e+06 | 4,000 | 259 | 1 | public (not evidence) |
 | 0x520bf77d9d34c34a6a9723f50e1dcb887ed238c5 | eoa | 19 | in | 1.984e+04 | 2,129 | 2,003 | 400 | public (not evidence) |
 | 0xd36ec33c8bed5a9f7b6630855f1533455b98a418 | contract | 17 | in,out | 4.326e+06 | 4,000 | 293 | 2 | public (not evidence) |
 | 0xf5042e6ffac5a625d4e7848e0b01373d8eb9e222 | contract | 17 | in,out | 7.097e+06 | 4,000 | 182 | 2 | public (not evidence) |
 | 0x3a9418b2651c8164db5ebc56f12008137865e0f7 | eoa_7702 | 16 | in | 1.61e+04 | 4,000 | 2,009 | 250 | public (not evidence) |
 | 0xfdb1b8dc7f5789a0c9a398026585b8b10fba5507 | eoa | 16 | in | 1.636e+04 | 2,180 | 2,003 | 400 | public (not evidence) |
+| 0xf7cd89be08af4d4d6b1522852ced49fc10169f64 | contract | 16 | in,out | 1,600 | 2,000 | 1,435 | 200 | public (not evidence) |
 | 0xd152f549545093347a162dce210e7293f1452150 | contract | 15 | in | 1.188e+05 | 4,000 | 2,759 | 500 | public (not evidence) |
+| 0xdd8db71ce3be8d71ff148b2163d64da181a29e8b | contract | 14 | in,out | 867.1 | 2,000 | 1,427 | 200 | public (not evidence) |
 | 0x1929347e025d4f5f8d6b2bd2261e2f4efcacd215 | contract | 9 | in | 1.535e+06 | 4,000 | 1,968 | 1 | public (not evidence) |
 | 0x9e557645fedfae4d3bce8a16bc33f240ad4aa86c | eoa | 8 | in,out | 1.609e+06 | 403 | 89 | 1 | public (not evidence) |
-| 0x05cd9922a5d37fae921fc5dee280a9dbc4c3b393 | contract | 7 | in | 3.254e+05 | 4,000 | 285 | 35 | public (not evidence) |
+| 0x2c2795ea295d5eb51f9121b728ed2ea4e936a709 | eoa | 8 | in | 2,947 | 1,037 | 1,003 | 400 | public (not evidence) |
 | 0x0af037c59ede5b3b2a6625f23923057d8296d425 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 3 | in,out | 7.508e+05 | 2,821 | 213 | 3 | public (not evidence) |
 | 0xee7ae85f2fe2239e27d9c1e23fffe168d63b4055 | erc1967_proxy | 3 | in | 3.35e+05 | 4,000 | 3,305 | 6 | public (not evidence) |
 | 0x1510565e93c9729410b6e41088e014e312fd8829 | eoa | 2 | in | 1.677e+04 | 2,094 | 734 | 400 | public (not evidence) |
 | 0x760dce7ea6e8ba224bffbeb8a7ff4dd1ef122bff | eoa | 2 | in | 9.5e+04 | 4,000 | 2,960 | 1 | public (not evidence) |
 | 0x8a80356b6304a08c24da30b0cf0d85b6907824ee | eoa | 2 | in | 8,902 | 2,008 | 1,883 | 400 | public (not evidence) |
 | 0xe7804c37c13166ff0b37f5ae0bb07a3aebb6e245 | eoa | 2 | in | 6.1e+04 | 4,000 | 2,984 | 1 | public (not evidence) |
+| 0xcb39c5b0db9c5b6bd1d9273dccc2f98f532a8bc6 |  | 2 | in | 0 | 2,000 | 1,595 | 1 | public (not evidence) |
 
 
 ## Table 15. Addresses quoted in the report: kind, owner and collateral transfers (archived lookups)
@@ -616,27 +619,27 @@ Transfers of 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663:
 | ts | direction | asset | value | from | to | tx_hash |
 |---|---|---|---|---|---|---|
 | 2026-05-04T18:06:14.000Z | in | pUSD | 1e+05 | coinman2 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0xb0a13a94cbe9cd132f7757e7ef486a7af1a1d732ec84fc81b1e292602c5614db |
-| 2026-05-04T18:06:26.000Z | in | USDCE | 1e+05 | 0xc417fd8e9661c0d2120b64a04bb3278c17e99db1 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0x4f19a61e664c7f0db095dd0229dd46bee874caf9f95c55a5c255ca512e75ccc8 |
+| 2026-05-04T18:06:26.000Z | in | USDCE | 1e+05 | infra:pusd_reserve_observed | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0x4f19a61e664c7f0db095dd0229dd46bee874caf9f95c55a5c255ca512e75ccc8 |
 | 2026-05-04T18:06:26.000Z | out | pUSD | 1e+05 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | infra:pusd | 0x4f19a61e664c7f0db095dd0229dd46bee874caf9f95c55a5c255ca512e75ccc8 |
 | 2026-05-04T18:06:40.000Z | out | USDCE | 1e+05 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0x4cd00e387622c35bddb9b4c962c136462338bc31 | 0xae450dd40f18de6b0da396108ff2e8b03dde99f06ddd6e7066d481e7c576457d |
 | 2026-05-04T18:07:18.000Z | in | pUSD | 5e+04 | justdance | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0x7ee9c34a43ac00f94b29f7cc56c4f487d555c6aa6496475290c675f844e5cb4a |
-| 2026-05-04T18:07:32.000Z | in | USDCE | 5e+04 | 0xc417fd8e9661c0d2120b64a04bb3278c17e99db1 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0x3a763b3220f48316f5b412af8f54dae2c6213b822e20ee2402e2054e6b4f82b2 |
+| 2026-05-04T18:07:32.000Z | in | USDCE | 5e+04 | infra:pusd_reserve_observed | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0x3a763b3220f48316f5b412af8f54dae2c6213b822e20ee2402e2054e6b4f82b2 |
 | 2026-05-04T18:07:32.000Z | out | pUSD | 5e+04 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | infra:pusd | 0x3a763b3220f48316f5b412af8f54dae2c6213b822e20ee2402e2054e6b4f82b2 |
 | 2026-05-04T18:07:46.000Z | out | USDCE | 5e+04 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0x4cd00e387622c35bddb9b4c962c136462338bc31 | 0x7fb9eec9271a8ddbb6a699b9c6f597084d99e3317e88ed61501d880c2eec9a50 |
 | 2026-05-04T18:09:04.000Z | in | pUSD | 5e+04 | easypredict | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0x7e8a175b1bba41588cff812f686d6d10f388f5b611d36253db2941918ff997ee |
-| 2026-05-04T18:09:16.000Z | in | USDCE | 5e+04 | 0xc417fd8e9661c0d2120b64a04bb3278c17e99db1 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0x6bb4ca41052430a5c2f78ad148775a458f9af1173387bb5851cd73312f120015 |
+| 2026-05-04T18:09:16.000Z | in | USDCE | 5e+04 | infra:pusd_reserve_observed | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0x6bb4ca41052430a5c2f78ad148775a458f9af1173387bb5851cd73312f120015 |
 | 2026-05-04T18:09:16.000Z | out | pUSD | 5e+04 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | infra:pusd | 0x6bb4ca41052430a5c2f78ad148775a458f9af1173387bb5851cd73312f120015 |
 | 2026-05-04T18:09:30.000Z | out | USDCE | 5e+04 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0x4cd00e387622c35bddb9b4c962c136462338bc31 | 0xaa1408380dc7e1249e8d04a5e6b6b055fc1dba41bc2c24ccaba32b9fae57e6a7 |
 | 2026-05-04T18:10:24.000Z | in | pUSD | 1.5e+05 | easyclap | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0x20fd53de3bc4b6bb8a9a87875d17748ca75f2e05713800b46cb7b163fd880966 |
-| 2026-05-04T18:10:30.000Z | in | USDCE | 1.5e+05 | 0xc417fd8e9661c0d2120b64a04bb3278c17e99db1 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0xdfec4985c3ab70e7f3ba99f9e3519cae0bcfbdc7fd6a7fac0072e50492d5d8e4 |
+| 2026-05-04T18:10:30.000Z | in | USDCE | 1.5e+05 | infra:pusd_reserve_observed | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0xdfec4985c3ab70e7f3ba99f9e3519cae0bcfbdc7fd6a7fac0072e50492d5d8e4 |
 | 2026-05-04T18:10:30.000Z | out | pUSD | 1.5e+05 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | infra:pusd | 0xdfec4985c3ab70e7f3ba99f9e3519cae0bcfbdc7fd6a7fac0072e50492d5d8e4 |
 | 2026-05-04T18:10:44.000Z | out | USDCE | 1.5e+05 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0x4cd00e387622c35bddb9b4c962c136462338bc31 | 0x721c6d1f0e65b1842d3d479527f733ce6cbb98293cb4e869ec7ef74ef08b4339 |
 | 2026-05-04T18:12:20.000Z | in | pUSD | 1e+05 | 0x969fae0a3a93778adc42178f72c612ed8c4e4d55 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0x13e0352f9b376421a9eb7474631bbbd324f6b1a91573465ffe80a47ca900eccb |
-| 2026-05-04T18:12:32.000Z | in | USDCE | 1e+05 | 0xc417fd8e9661c0d2120b64a04bb3278c17e99db1 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0x80f001c4d86951a30456836764101af922f2a57ef859495b962db0e5c7a24663 |
+| 2026-05-04T18:12:32.000Z | in | USDCE | 1e+05 | infra:pusd_reserve_observed | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0x80f001c4d86951a30456836764101af922f2a57ef859495b962db0e5c7a24663 |
 | 2026-05-04T18:12:32.000Z | out | pUSD | 1e+05 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | infra:pusd | 0x80f001c4d86951a30456836764101af922f2a57ef859495b962db0e5c7a24663 |
 | 2026-05-04T18:12:50.000Z | out | USDCE | 1e+05 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0x4cd00e387622c35bddb9b4c962c136462338bc31 | 0x685f48df5ac7adfc90e3bc438b6927b4836a2a8f97dd78b0aae036f47d2db609 |
 | 2026-05-04T18:13:58.000Z | in | pUSD | 5e+04 | 0xef104cc70851a4246e8e06790d7fad9708190b43 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0x85c78655e7f6e8f8b5451f0f7c54ed4c05798dab4423fab6643b0331085d3768 |
-| 2026-05-04T18:14:08.000Z | in | USDCE | 5e+04 | 0xc417fd8e9661c0d2120b64a04bb3278c17e99db1 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0x82950913695d31a2a842bc8f389f9268726e11443dcc36a4b6c177d8600716de |
+| 2026-05-04T18:14:08.000Z | in | USDCE | 5e+04 | infra:pusd_reserve_observed | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0x82950913695d31a2a842bc8f389f9268726e11443dcc36a4b6c177d8600716de |
 | 2026-05-04T18:14:08.000Z | out | pUSD | 5e+04 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | infra:pusd | 0x82950913695d31a2a842bc8f389f9268726e11443dcc36a4b6c177d8600716de |
 | 2026-05-04T18:14:20.000Z | out | USDCE | 5e+04 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | 0x4cd00e387622c35bddb9b4c962c136462338bc31 | 0xd5556d14d9d79e57e052356f300ca2f02647df2085b8e29987f6cab8dd871a3b |
 
@@ -646,23 +649,23 @@ Transfers of 0xc2244117af4f1632c41c97b0615134a527ab724d:
 | ts | direction | asset | value | from | to | tx_hash |
 |---|---|---|---|---|---|---|
 | 2026-05-06T19:49:10.000Z | in | pUSD | 100 | easyclap | 0xc2244117af4f1632c41c97b0615134a527ab724d | 0x033fb43e54dd37e75453b6efdd55b5a90057ebb72e2c41dd501e15f4badebacc |
-| 2026-05-06T19:49:22.000Z | in | USDCE | 100 | 0xc417fd8e9661c0d2120b64a04bb3278c17e99db1 | 0xc2244117af4f1632c41c97b0615134a527ab724d | 0xeca73aaca683a4bc7fe820c1280c1a25c24d74a47bd601c6e186b9cb9e8f1745 |
+| 2026-05-06T19:49:22.000Z | in | USDCE | 100 | infra:pusd_reserve_observed | 0xc2244117af4f1632c41c97b0615134a527ab724d | 0xeca73aaca683a4bc7fe820c1280c1a25c24d74a47bd601c6e186b9cb9e8f1745 |
 | 2026-05-06T19:49:22.000Z | out | pUSD | 100 | 0xc2244117af4f1632c41c97b0615134a527ab724d | infra:pusd | 0xeca73aaca683a4bc7fe820c1280c1a25c24d74a47bd601c6e186b9cb9e8f1745 |
 | 2026-05-06T19:49:38.000Z | out | USDCE | 100 | 0xc2244117af4f1632c41c97b0615134a527ab724d | 0x4cd00e387622c35bddb9b4c962c136462338bc31 | 0x82e8f847632b83041648807f773bacc23201193ef1962f7cd81fa25392bf8ccd |
 | 2026-05-12T21:25:46.000Z | in | pUSD | 9,900 | justdance | 0xc2244117af4f1632c41c97b0615134a527ab724d | 0x358c2c831b4af96b28feb9b8c23a1f87890558da3b339c76a7d8f9ce846e8a7e |
-| 2026-05-12T21:26:00.000Z | in | USDCE | 9,900 | 0xc417fd8e9661c0d2120b64a04bb3278c17e99db1 | 0xc2244117af4f1632c41c97b0615134a527ab724d | 0xdf80e81d854da9f34a57cbc9dcf23728f58939e83b3f38f6463cb259a05a2360 |
+| 2026-05-12T21:26:00.000Z | in | USDCE | 9,900 | infra:pusd_reserve_observed | 0xc2244117af4f1632c41c97b0615134a527ab724d | 0xdf80e81d854da9f34a57cbc9dcf23728f58939e83b3f38f6463cb259a05a2360 |
 | 2026-05-12T21:26:00.000Z | out | pUSD | 9,900 | 0xc2244117af4f1632c41c97b0615134a527ab724d | infra:pusd | 0xdf80e81d854da9f34a57cbc9dcf23728f58939e83b3f38f6463cb259a05a2360 |
 | 2026-05-12T21:26:12.000Z | out | USDCE | 9,900 | 0xc2244117af4f1632c41c97b0615134a527ab724d | 0x4cd00e387622c35bddb9b4c962c136462338bc31 | 0xe1045b2b446d915a250995b90911d5ed2cba31133dc9cacbbcc02678043c9b26 |
 | 2026-05-13T14:05:06.000Z | in | pUSD | 2e+04 | justdance | 0xc2244117af4f1632c41c97b0615134a527ab724d | 0xdcb4e168d645d735dee130847b9b285a6bc96cd76fa29e814ad3a9aad4cf3216 |
-| 2026-05-13T14:05:22.000Z | in | USDCE | 2e+04 | 0xc417fd8e9661c0d2120b64a04bb3278c17e99db1 | 0xc2244117af4f1632c41c97b0615134a527ab724d | 0x75b74e37bb0523dc1b87630cd64e317437766c99fe683aa0ad31e0a4635d513c |
+| 2026-05-13T14:05:22.000Z | in | USDCE | 2e+04 | infra:pusd_reserve_observed | 0xc2244117af4f1632c41c97b0615134a527ab724d | 0x75b74e37bb0523dc1b87630cd64e317437766c99fe683aa0ad31e0a4635d513c |
 | 2026-05-13T14:05:22.000Z | out | pUSD | 2e+04 | 0xc2244117af4f1632c41c97b0615134a527ab724d | infra:pusd | 0x75b74e37bb0523dc1b87630cd64e317437766c99fe683aa0ad31e0a4635d513c |
 | 2026-05-13T14:05:41.000Z | out | USDCE | 2e+04 | 0xc2244117af4f1632c41c97b0615134a527ab724d | 0x4cd00e387622c35bddb9b4c962c136462338bc31 | 0xba3f41e214ba179a5282ab13b18b243e2e5835dc13d818ab17d039efce94f3cd |
 | 2026-05-13T15:23:55.000Z | in | pUSD | 2e+04 | getbipped | 0xc2244117af4f1632c41c97b0615134a527ab724d | 0x29c646022a0352e6d7ad15655df0f6a8cba32e67c90a78513d46a97946a88ec9 |
-| 2026-05-13T15:24:09.000Z | in | USDCE | 2e+04 | 0xc417fd8e9661c0d2120b64a04bb3278c17e99db1 | 0xc2244117af4f1632c41c97b0615134a527ab724d | 0xfcf5632ede3542badae23bfd93e421d92b95012887e96f86814f2aed8f1ae27c |
+| 2026-05-13T15:24:09.000Z | in | USDCE | 2e+04 | infra:pusd_reserve_observed | 0xc2244117af4f1632c41c97b0615134a527ab724d | 0xfcf5632ede3542badae23bfd93e421d92b95012887e96f86814f2aed8f1ae27c |
 | 2026-05-13T15:24:09.000Z | out | pUSD | 2e+04 | 0xc2244117af4f1632c41c97b0615134a527ab724d | infra:pusd | 0xfcf5632ede3542badae23bfd93e421d92b95012887e96f86814f2aed8f1ae27c |
 | 2026-05-13T15:24:32.000Z | out | USDCE | 2e+04 | 0xc2244117af4f1632c41c97b0615134a527ab724d | 0x4cd00e387622c35bddb9b4c962c136462338bc31 | 0xde0427bd0d83eca249998cd8db45ffeb4281e11a21274495089d4a137db131cc |
 | 2026-05-13T20:02:38.000Z | in | pUSD | 3e+04 | easypredict | 0xc2244117af4f1632c41c97b0615134a527ab724d | 0x09d1af801fa3113e7acfeee06cf8be6d37486d36f3f52266083deb0f88372e8d |
-| 2026-05-13T20:02:52.000Z | in | USDCE | 3e+04 | 0xc417fd8e9661c0d2120b64a04bb3278c17e99db1 | 0xc2244117af4f1632c41c97b0615134a527ab724d | 0x23c8da09e731e8f63a7be41ba2ec5a9e22db3437ee2dae95095396f09dc9895d |
+| 2026-05-13T20:02:52.000Z | in | USDCE | 3e+04 | infra:pusd_reserve_observed | 0xc2244117af4f1632c41c97b0615134a527ab724d | 0x23c8da09e731e8f63a7be41ba2ec5a9e22db3437ee2dae95095396f09dc9895d |
 | 2026-05-13T20:02:52.000Z | out | pUSD | 3e+04 | 0xc2244117af4f1632c41c97b0615134a527ab724d | infra:pusd | 0x23c8da09e731e8f63a7be41ba2ec5a9e22db3437ee2dae95095396f09dc9895d |
 | 2026-05-13T20:03:08.000Z | out | USDCE | 3e+04 | 0xc2244117af4f1632c41c97b0615134a527ab724d | 0x4cd00e387622c35bddb9b4c962c136462338bc31 | 0x697069eb5597459d3f538ebe8b3ea9fb78c66cdcc12c58af823fd23fa2b24e50 |
 
@@ -672,11 +675,251 @@ Transfers of 0x2ebb8893c4f9eb68f4a634b9146e76d99f4925b9:
 | ts | direction | asset | value | from | to | tx_hash |
 |---|---|---|---|---|---|---|
 | 2026-05-03T16:29:50.000Z | in | pUSD | 2e+04 | easyclap | 0x2ebb8893c4f9eb68f4a634b9146e76d99f4925b9 | 0x72161527041f2319f3d1d973840c72226831f125cc271837d91c62b453955d30 |
-| 2026-05-03T16:30:10.000Z | in | USDCE | 2e+04 | 0xc417fd8e9661c0d2120b64a04bb3278c17e99db1 | 0x2ebb8893c4f9eb68f4a634b9146e76d99f4925b9 | 0xb4a333c7b1cef7057fc74ffd8e6e0810108a584bdfcea560808452662388f7d1 |
+| 2026-05-03T16:30:10.000Z | in | USDCE | 2e+04 | infra:pusd_reserve_observed | 0x2ebb8893c4f9eb68f4a634b9146e76d99f4925b9 | 0xb4a333c7b1cef7057fc74ffd8e6e0810108a584bdfcea560808452662388f7d1 |
 | 2026-05-03T16:30:10.000Z | out | pUSD | 2e+04 | 0x2ebb8893c4f9eb68f4a634b9146e76d99f4925b9 | infra:pusd | 0xb4a333c7b1cef7057fc74ffd8e6e0810108a584bdfcea560808452662388f7d1 |
 | 2026-05-03T16:30:32.000Z | out | USDCE | 2e+04 | 0x2ebb8893c4f9eb68f4a634b9146e76d99f4925b9 | 0x4cd00e387622c35bddb9b4c962c136462338bc31 | 0xa27a0191e42756a26bdb9f1dc02d3afdb06e3314cb155b91e766f58c68ee28b5 |
 | 2026-05-04T18:01:34.000Z | in | pUSD | 8,058 | coinman2 | 0x2ebb8893c4f9eb68f4a634b9146e76d99f4925b9 | 0x794ce6c2b413983804d6866a66b53dd57a7d0687f74daab84e6b4fae524ac8bf |
-| 2026-05-04T18:01:54.000Z | in | USDCE | 8,058 | 0xc417fd8e9661c0d2120b64a04bb3278c17e99db1 | 0x2ebb8893c4f9eb68f4a634b9146e76d99f4925b9 | 0x0297672f44a9a0ba7c789548a2e3bd587b419ef593b164de2916da71973f41fc |
+| 2026-05-04T18:01:54.000Z | in | USDCE | 8,058 | infra:pusd_reserve_observed | 0x2ebb8893c4f9eb68f4a634b9146e76d99f4925b9 | 0x0297672f44a9a0ba7c789548a2e3bd587b419ef593b164de2916da71973f41fc |
 | 2026-05-04T18:01:54.000Z | out | pUSD | 8,058 | 0x2ebb8893c4f9eb68f4a634b9146e76d99f4925b9 | infra:pusd | 0x0297672f44a9a0ba7c789548a2e3bd587b419ef593b164de2916da71973f41fc |
 | 2026-05-04T18:02:08.000Z | out | USDCE | 8,058 | 0x2ebb8893c4f9eb68f4a634b9146e76d99f4925b9 | 0x4cd00e387622c35bddb9b4c962c136462338bc31 | 0xded94ff545571de529a02edb14c23222723f8725c67f7c44bab0cb5ade24df38 |
+
+
+## Table 16. Splits, merges, redemptions and conversions: Data API rows vs on-chain settlement flows
+
+Settlement flow = a collateral transfer between the wallet and CTF, the NegRiskAdapter or its wrapped collateral, the V2 collateral adapters, the V3 position manager / modules, the batch redeemer, the auto-redeem operator, the pUSD contract or the zero address (pUSD mints). chain-only = such a transaction with no API row of the four types (deposits, withdrawals and pUSD wraps land here); API-only = a paid API row with no such flow; API-only zero = an API row with amount 0 (no money moves; mostly REDEEM, inferred to be losing positions, receipts not read). Type check = a random sample of matched transactions re-classed from the receipt (the contracts' own events, else the wallet's token and collateral flows) agrees with the API type.
+
+| name | mode | settlement_txs_chain | matched_txs | chain_only_txs | api_only_txs | api_only_zero_txs | type_check | matched_amount_diff_usd | api_split_usd | api_merge_usd | api_redeem_usd | api_conversion_usd | chain_only_split_usd | chain_only_merge_usd | chain_only_redeem_usd | chain_only_convert_usd |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| justdance | cache | 30810 | 30756 | 54 | 1 | 3665 | 40/40 | 7.622e-10 | 0 | 4.158e+07 | 2.416e+07 | 7,471 | 0 | 0 | 0 | 0 |
+| Tokor | cache | 5490 | 5468 | 22 | 0 | 227 | 40/40 | 2.956e-12 | 0 | 3.833e+06 | 4.677e+06 | 0 | 0 | 0 | 0 | 0 |
+| coinman2 | cache | 12392 | 12363 | 29 | 2 | 329 | 40/40 | 6.764e-10 | 0 | 2.499e+07 | 1.688e+07 | 9.694e+04 | 0 | 0 | 0 | 0 |
+| 0xa95bfdb | cache | 946 | 946 | 0 | 0 | 46 | 40/40 | 4.985e-10 | 0 | 2.275e+07 | 4.167e+06 | 0 | 0 | 0 | 0 | 0 |
+| 0x75973c66 | cache | 37 | 22 | 15 | 0 | 0 | 22/22 | 0 | 0 | 5.044e+04 | 1.316e+06 | 0 | 0 | 0 | 0 | 0 |
+| stonksgoup | cache | 904 | 904 | 0 | 0 | 40 | 40/40 | 2.088e-10 | 0 | 6.887e+06 | 6.011e+06 | 7,000 | 0 | 0 | 0 | 0 |
+| 0x6e1d5040 | cache | 1722 | 1718 | 4 | 0 | 0 | 40/40 | 5.589e-10 | 0 | 2.276e+07 | 1.246e+07 | 0 | 0 | 0 | 0 | 0 |
+| Circus-995 | cache | 7154 | 7154 | 0 | 0 | 16 | 40/40 | 1.526e-10 | 0 | 1.409e+07 | 1.809e+06 | 0 | 0 | 0 | 0 | 0 |
+| easyclap | cache | 10890 | 10868 | 22 | 0 | 420 | 40/40 | 2.909e-10 | 0 | 8.19e+06 | 1.173e+07 | 0 | 0 | 0 | 0 | 0 |
+| 0xde17f714 | cache | 433 | 433 | 0 | 0 | 0 | 40/40 | 2.967e-10 | 0 | 1.668e+07 | 7.591e+06 | 0 | 0 | 0 | 0 | 0 |
+| HaileyWelch | cache | 4500 | 4489 | 11 | 2 | 181 | 40/40 | 4.323e-10 | 0 | 1.374e+07 | 1.534e+07 | 0 | 0 | 0 | 0 | 0 |
+| kingofcoinflips | cache | 13769 | 13748 | 21 | 2 | 367 | 40/40 | 4.522e-10 | 0 | 1.275e+07 | 1.732e+07 | 0 | 0 | 0 | 0 | 0 |
+| elPolloLoco | cache | 1043 | 961 | 82 | 0 | 64 | 40/40 | 0 | 0 | 1.304e+05 | 3.826e+06 | 1.757e+05 | 0 | 3,105 | 2.562e+04 | 0 |
+| hqb.prediction | cache | 84 | 71 | 13 | 0 | 0 | 40/40 | 0 | 0 | 0 | 8.375e+05 | 0 | 0 | 0 | 0 | 0 |
+| greater-fools | cache | 18 | 4 | 14 | 0 | 0 | 4/4 | 0 | 0 | 0 | 7.224e+05 | 0 | 0 | 0 | 0 | 0 |
+| 02a923d2f6edbc894e76357104e6 | cache | 608 | 608 | 0 | 0 | 19 | 40/40 | 5.327e-10 | 1.438e+05 | 1.53e+07 | 2.936e+06 | 0 | 0 | 0 | 0 | 0 |
+| KimballDavies | cache | 4 | 2 | 2 | 0 | 0 | 2/2 | 5.821e-11 | 0 | 0 | 5.135e+05 | 0 | 0 | 0 | 0 | 0 |
+| brockthebaby | cache | 1067 | 1067 | 0 | 0 | 91 | 40/40 | 2.49e-10 | 0 | 1.752e+07 | 4.464e+06 | 0 | 0 | 0 | 0 | 0 |
+| A1d29 | cache | 9 | 9 | 0 | 0 | 0 | 9/9 | 0 | 1.92e+06 | 0 | 1.94e+06 | 0 | 0 | 0 | 0 | 0 |
+| completion | cache | 883 | 866 | 17 | 0 | 274 | 40/40 | 9.067e-11 | 3.6e+04 | 4.1e+04 | 4.179e+06 | 4,000 | 5,100 | 5,100 | 3,557 | 0 |
+| easypredict | cache | 9284 | 9273 | 11 | 2 | 279 | 40/40 | 2.676e-10 | 0 | 9.15e+06 | 1.261e+07 | 0 | 0 | 0 | 0 | 0 |
+| 0x6f2628a8 | cache | 607 | 607 | 0 | 0 | 10 | 40/40 | 5.89e-10 | 3e+05 | 1.752e+07 | 4.303e+06 | 0 | 0 | 0 | 0 | 0 |
+| 0x01542a21 | cache | 561 | 561 | 0 | 0 | 5 | 40/40 | 5.93e-10 | 0 | 2.288e+07 | 5.261e+06 | 1.084e+04 | 0 | 0 | 0 | 0 |
+| 0x1461cc6e | cache | 563 | 563 | 0 | 0 | 5 | 40/40 | 3.794e-10 | 0 | 1.836e+07 | 5.834e+06 | 2.322e+04 | 0 | 0 | 0 | 0 |
+| manwithahat | cache | 866 | 866 | 0 | 0 | 28 | 40/40 | 2.569e-10 | 0 | 1.496e+07 | 1.87e+06 | 0 | 0 | 0 | 0 | 0 |
+| predictorxyz | cache | 1 | 1 | 0 | 0 | 0 | 1/1 | 0 | 0 | 0 | 4.774e+05 | 0 | 0 | 0 | 0 | 0 |
+| vrooo0m | cache | 1695 | 1695 | 0 | 0 | 26 | 40/40 | 1.124e-10 | 0 | 1.087e+07 | 1.069e+06 | 0 | 0 | 0 | 0 | 0 |
+| 0xb85e5c96 | cache | 470 | 470 | 0 | 0 | 17 | 40/40 | 2.24e-10 | 0 | 9.033e+06 | 1.868e+06 | 8,350 | 0 | 0 | 0 | 0 |
+| stingo43 | cache | 2282 | 2280 | 2 | 0 | 604 | 40/40 | 7.816e-13 | 0 | 0 | 2.423e+06 | 0 | 0 | 0 | 0 | 0 |
+| retokloreretpo | cache | 96 | 65 | 31 | 0 | 148 | 40/40 | 0 | 0 | 284.3 | 2.278e+05 | 0 | 0 | 0 | 0 | 0 |
+| getbipped | cache | 11165 | 11143 | 22 | 2 | 262 | 40/40 | 2.122e-10 | 0 | 1.243e+07 | 6.156e+06 | 752.7 | 0 | 0 | 0 | 0 |
+| 0x9066aa36 | cache | 1545 | 1545 | 0 | 0 | 92 | 40/40 | 4.479e-10 | 0 | 2.239e+07 | 4.718e+06 | 0 | 0 | 0 | 0 | 0 |
+| 0x054ec2f0 | cache | 1 | 1 | 0 | 0 | 0 | 1/1 | 0 | 0 | 0 | 2.245e+05 | 0 | 0 | 0 | 0 | 0 |
+| Marketing101 | cache | 2169 | 1991 | 178 | 0 | 359 | 40/40 | 3.872e-11 | 0 | 0 | 4.26e+06 | 0 | 0 | 0 | 0 | 0 |
+| x6916Cc00AA1c3e75ECf4081DF7c | cache | 1016 | 1014 | 2 | 0 | 33 | 40/40 | 1.403e-11 | 0 | 0 | 4.218e+06 | 0 | 0 | 0 | 0 | 0 |
+| Cyclewin | cache | 18 | 7 | 11 | 0 | 0 | 7/7 | 0 | 0 | 0 | 3.652e+05 | 0 | 0 | 0 | 0 | 0 |
+| D7422D98eA0d5b6Dd942a8eEd1d2 | cache | 28 | 7 | 21 | 0 | 5 | 7/7 | 0 | 0 | 0 | 2.961e+05 | 0 | 0 | 0 | 0 | 0 |
+| AndreasSchm | cache | 187 | 126 | 61 | 0 | 36 | 40/40 | 0 | 0 | 0 | 6.902e+05 | 0 | 0 | 0 | 0 | 0 |
+| gabagool22 | targeted | 10498 | 10498 | 0 | 0 | 316 | 40/40 | 1.562e-09 | 0 | 7.124e+07 | 9.711e+05 | 0 | 0 | 0 | 0 | 0 |
+| 0x1979ae6b | targeted | 871 | 871 | 0 | 0 | 0 | 40/40 | 1.233e-09 | 0 | 1.124e+07 | 4.967e+07 | 0 | 0 | 0 | 0 | 0 |
+| 0xf705fa04 | full | 4196 | 3592 | 604 | 0 | 1507 | 40/40 | 0 | 8.894e+05 | 2.787e+06 | 2.804e+07 | 0 | 0 | 0 | 0 | 0 |
+| 0xd189664c | full | 14247 | 14176 | 71 | 0 | 1808 | 40/40 | 6.062e-10 | 1.34e+07 | 4.464e+06 | 1.109e+08 | 2.511e+06 | 0 | 0 | 0 | 0 |
+| 0xd69be738 | full | 13295 | 13295 | 0 | 0 | 220 | 40/40 | 0 | 2.694e+09 | 2.131e+06 | 2.697e+09 | 0 | 0 | 0 | 0 | 0 |
+| 0xbd027484 | full | 219 | 219 | 0 | 0 | 34 | 40/40 | 0 | 0 | 4.776e+05 | 2.876e+06 | 0 | 0 | 0 | 0 | 0 |
+
+
+Unmatched transactions by receipt class (all wallets):
+
+| side | kind | txs | usd |
+|---|---|---|---|
+| API only | merge | 11 | 9,426 |
+| on-chain only | merge | 9 | 8,205 |
+| on-chain only | redeem | 35 | 2.917e+04 |
+| on-chain only | split | 2 | -5,100 |
+| on-chain only | wrap_or_transfer | 1274 | -6.665e+06 |
+
+
+## Table 17. Cash-flow PnL on-chain vs the official economic PnL
+
+cash_pnl = collateral balance now + value of positions still held (Data API OPEN / REDEEMABLE / MERGEABLE) + withdrawals - deposits. Deposits / withdrawals = plain transfers (receipt without OrderFilled) with non-Polymarket addresses, plus pUSD mints paid by someone else and unwraps paid to someone else; payout distributors count as income. Transfers left unclassified (below the receipt threshold) give the bound: cash_pnl_if_unclassified_funding. Outcome tokens moved to or from other wallets are not valued (see Table 20). w1_local_ledger: W1 table 1, only for the wallets W1 could not reconcile.
+
+| name | cash_pnl | cash_pnl_if_unclassified_funding | official_economic_pnl | gap_vs_official | official_within_bound | w1_local_ledger | deposits | withdrawals | deposits_via_pusd_mint | balance_now | held_positions | income_from_payers | unclassified_in | unclassified_out |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| justdance | 2.181e+06 | 2.394e+06 | 2.181e+06 | -0.0% | True |  | 1.892e+06 | 3.718e+06 | 5.45e+05 | 4.569e+04 | 3.096e+05 | 1.224e+05 | 2,915 | 2.158e+05 |
+| Tokor | 1.638e+06 | 1.651e+06 | 1.646e+06 | -0.4% | True |  | 4.864e+05 | 1.651e+06 | 4.862e+05 | 2.012e+05 | 2.726e+05 | 2.403e+04 | 3,766 | 1.676e+04 |
+| coinman2 | 1.42e+06 | 1.511e+06 | 1.421e+06 | -0.1% | True | 1.318e+06 | 9.895e+05 | 2.248e+06 | 3.249e+05 | 8.878e+04 | 7.265e+04 | 3.538e+04 | 656.1 | 9.159e+04 |
+| 0xa95bfdb | 9.38e+05 | 9.38e+05 | 9.392e+05 | -0.1% | False |  | 8.45e+05 | 1.783e+06 | 0 | 3.725e-09 | 0 | 48.95 | 5.821 | 10 |
+| 0x75973c66 | 9.212e+05 | 9.212e+05 | 9.212e+05 | 0.0% | True |  | 1.5e+04 | 9.362e+05 | 1.5e+04 | 0 | 0 | 3,867 | 1.27 | 0 |
+| stonksgoup | 9.231e+05 | 9.231e+05 | 9.233e+05 | -0.0% | False | 8.556e+05 | 6.495e+05 | 1.573e+06 | 0 | 0 | 0 | 1,752 | 0 | 0 |
+| 0x6e1d5040 | 7.644e+05 | 1.214e+06 | 7.658e+05 | -0.2% | True |  | 3.452e+06 | 4.217e+06 | 0 | 0.002503 | 0 | 5.278e+04 | 518.7 | 4.496e+05 |
+| Circus-995 | 6.992e+05 | 6.991e+05 | 7e+05 | -0.1% | False |  | 1.033e+06 | 1.732e+06 | 0 | -1.863e-09 | 0 | 1,518 | 173.9 | 72 |
+| easyclap | 8.772e+05 | 9.694e+05 | 8.638e+05 | 1.6% | False |  | 6.961e+05 | 1.452e+06 | 3e+05 | 8.07e+04 | 4.111e+04 | 2.578e+04 | 36.86 | 9.22e+04 |
+| 0xde17f714 | 7.01e+05 | 7.01e+05 | 7.018e+05 | -0.1% | False |  | 1.613e+06 | 2.314e+06 | 0 | 0 | 0 | 4,061 | 1.11 | 0.12 |
+| HaileyWelch | 9.893e+05 | 1.01e+06 | 8.956e+05 | 10.5% | False |  | 1.369e+06 | 2.275e+06 | 1.3e+05 | 6.562e+04 | 1.723e+04 | 9.95e+04 | 0.4067 | 2.05e+04 |
+| kingofcoinflips | 7.427e+05 | 8.707e+05 | 7.405e+05 | 0.3% | False |  | 7.648e+05 | 1.39e+06 | 3.4e+05 | 1.113e+05 | 6,125 | 4.186e+04 | 31.33 | 1.281e+05 |
+| elPolloLoco | 5.847e+05 | 5.548e+05 | 5.655e+05 | 3.4% | True |  | 4.895e+06 | 5.37e+06 | 0 | 10.51 | 1.1e+05 | 1.558e+05 | 2.001e+05 | 1.702e+05 |
+| hqb.prediction | 6.191e+05 | 6.154e+05 | 6.137e+05 | 0.9% | False |  | 1.559e+05 | 7.01e+05 | 1.559e+05 | 8,919 | 6.498e+04 | 2,248 | 7,700 | 4,002 |
+| greater-fools | 5.88e+05 | 5.883e+05 | 5.881e+05 | -0.0% | True |  | 1.347e+05 | 4.255e+05 | 1.346e+05 | 2.972e+05 | 0 | 558.7 | 623.6 | 861.7 |
+| 02a923d2f6edbc894e76357104e6 | 5.74e+05 | 5.74e+05 | 5.743e+05 | -0.0% | False |  | 2.469e+06 | 3.044e+06 | 0 | 0 | 0 | 0 | 2.005 | 17.9 |
+| KimballDavies | 5.431e+05 | 5.431e+05 | 5.431e+05 | -0.0% | False |  | 1.259e+05 | 6.69e+05 | 0 | 1.164e-10 | 0 | 27.27 | 11 | 10 |
+| brockthebaby | 5.214e+05 | 5.214e+05 | 5.216e+05 | -0.0% | False |  | 1.739e+06 | 2.26e+06 | 0 | 0 | 0 | 0 | 0 | 0 |
+| A1d29 | 4.893e+05 | 4.893e+05 | 4.89e+05 | 0.1% | False |  | 5.05e+05 | 9.937e+05 | 0 | -4.657e-10 | 602.5 | 0 | 0.21 | 0 |
+| completion | 5.41e+05 | 5.402e+05 | 5.394e+05 | 0.3% | False |  | 7.774e+05 | 1.288e+06 | 0 | 423.1 | 3e+04 | 1.314e+04 | 836.3 | 15 |
+| easypredict | 5.022e+05 | 5.609e+05 | 4.967e+05 | 1.1% | False |  | 5.224e+05 | 9.58e+05 | 5e+04 | 3.45e+04 | 3.21e+04 | 1.449e+04 | 432.7 | 5.914e+04 |
+| 0x6f2628a8 | 4.606e+05 | 4.606e+05 | 4.61e+05 | -0.1% | False |  | 1.57e+06 | 2.03e+06 | 0 | 0.1095 | 0 | 0 | 2.377 | 8 |
+| 0x01542a21 | 4.54e+05 | 4.54e+05 | 4.547e+05 | -0.2% | False |  | 1.179e+06 | 1.633e+06 | 0 | 19.74 | 0 | 0 | 19.74 | 0 |
+| 0x1461cc6e | 4.481e+05 | 4.482e+05 | 4.487e+05 | -0.1% | False |  | 2.908e+06 | 3.356e+06 | 0 | 5.588e-09 | 0 | 9.38 | 70.79 | 90 |
+| manwithahat | 4.246e+05 | 4.246e+05 | 4.248e+05 | -0.1% | False |  | 9.27e+05 | 1.352e+06 | 0 | -1.863e-09 | 0 | 966.9 | 0.02194 | 0 |
+| predictorxyz | 4.104e+05 | 4.104e+05 | 4.105e+05 | -0.0% | False |  | 7.05e+04 | 4.809e+05 | 0 | 1.164e-10 | 0 | 59.2 | 0 | 0 |
+| vrooo0m | 4.088e+05 | 4.088e+05 | 4.093e+05 | -0.1% | False |  | 1.107e+05 | 5.195e+05 | 0 | 1.863e-09 | 0 | 79.48 | 0 | 0 |
+| 0xb85e5c96 | 4.014e+05 | 4.014e+05 | 4.015e+05 | -0.0% | False |  | 7.748e+05 | 1.176e+06 | 0 | 0 | 0 | 0 | 0.01 | 16.61 |
+| stingo43 | 3.821e+05 | 3.821e+05 | 3.822e+05 | -0.0% | False |  | 5.517e+04 | 4.372e+05 | 0 | 1.164e-10 | 0 | 1,116 | 108.9 | 200 |
+| retokloreretpo | 3.882e+05 | 3.79e+05 | 3.838e+05 | 1.1% | True |  | 6.031e+04 | 4.485e+05 | 3.022e+04 | 1.164e-10 | 0 | 2,967 | 1.277e+04 | 3,589 |
+| getbipped | 4.347e+05 | 4.98e+05 | 4.437e+05 | -2.0% | True |  | 9.298e+05 | 1.12e+06 | 3.3e+05 | 4.676e+04 | 1.977e+05 | 4.899e+04 | 2,292 | 6.567e+04 |
+| 0x9066aa36 | 3.705e+05 | 3.706e+05 | 3.71e+05 | -0.1% | False |  | 1.854e+06 | 2.225e+06 | 0 | -1.863e-09 | 0 | 0 | 0 | 25 |
+| 0x054ec2f0 | 3.542e+05 | 3.542e+05 | 3.542e+05 | -0.0% | False |  | 4.299e+05 | 1.5e+05 | 0 | 6.341e+05 | 0 | 0.1694 | 1 | 0 |
+| Marketing101 | 4.943e+05 | 4.951e+05 | 4.946e+05 | -0.1% | True |  | 1.55e+06 | 2.027e+06 | 0 | 1.72e+04 | 0 | 1.461e+05 | 103.3 | 855.2 |
+| x6916Cc00AA1c3e75ECf4081DF7c | 6.994e+05 | -7.367e+04 | 5.854e+05 | 19.5% | True |  | 5.989e+04 | 1e+05 | 0 | 1.396e+05 | 5.197e+05 | 6.22e+04 | 8.192e+05 | 4.612e+04 |
+| Cyclewin | 3.388e+05 | 3.384e+05 | 3.407e+05 | -0.6% | False |  | 3.998e+04 | 3.001e+05 | 3.995e+04 | 6.561e+04 | 1.306e+04 | 432.9 | 405.2 | 0 |
+| D7422D98eA0d5b6Dd942a8eEd1d2 | 1.844e+05 | 1.847e+05 | 1.852e+05 | -0.4% | False |  | 1.263e+05 | 3.107e+05 | 2.337e+04 | 0.8051 | 0 | 10.77 | 1,220 | 1,502 |
+| AndreasSchm | 1.692e+05 | 2.105e+05 | 1.702e+05 | -0.6% | True |  | 4.413e+05 | 5.877e+05 | 4.276e+05 | 1.125e+04 | 1.152e+04 | 908.6 | 976.4 | 4.229e+04 |
+| 0xf705fa04 | 3.72e+06 | 3.972e+06 | 2.993e+06 | 24.3% | False | 3.578e+06 | 2.375e+07 | 2.612e+07 | 0 | 1.255e+05 | 1.23e+06 | 6.758e+04 | 1.419e+04 | 2.656e+05 |
+| 0xd189664c | 3.379e+06 | 3.429e+06 | 7.319e+05 | 361.7% | False | 3.256e+06 | 8.735e+06 | 1.165e+07 | 0 | 1,642 | 4.61e+05 | 1.347e+04 | 3.198e+05 | 3.697e+05 |
+| 0xd69be738 | 2.459e+05 | 2.457e+05 | 3.56e+05 | -30.9% | False | 7.821e+05 | 1.513e+06 | 1.759e+06 | 0 | 0.1 | 0 | 0 | 286.1 | 20 |
+| 0xbd027484 | 4.936e+05 | 4.936e+05 | 4.001e+05 | 23.4% | False | 6.809e+05 | 2.779e+06 | 3.272e+06 | 0 | 3.999e-06 | 0 | 0 | 0.006305 | 0 |
+
+
+Tier A (38): within 1% 31, within 2% 34, within 5% 36, median absolute gap 0.12%. Same wallets with unclassified transfers counted as deposits / withdrawals instead: within 1% 26, within 2% 28, within 5% 28, median absolute gap 0.13%. All 42 rows incl. the wallets W1 excluded: within 1% 31, within 2% 34, within 5% 36, median absolute gap 0.13%. Held positions are valued with the Data API, so this is not fully independent of the official numbers.
+
+## Table 20. Outcome-token transfers with non-Polymarket addresses (largest counterparties)
+
+trade receipts = shares in the largest transactions whose receipt holds an OrderFilled (V2/V3 fills move tokens peer to peer); transfer receipts = shares in the largest transactions without one (only the 5 largest transactions of the 30 largest pairs per direction were read). 2 rows with configured Polymarket contracts removed (the NegRiskAdapter NO-token burn address 0xa5ef39c3 receives converted NO tokens: those are neg-risk conversions). The 0xd69be738 out rows go to contracts 0xd69be7 itself called; the tokens were losing outcomes of resolved markets.
+
+| name | direction | cp | cp_name | legs | shares | first | last | shares_in_trade_receipts | shares_in_transfer_receipts |
+|---|---|---|---|---|---|---|---|---|---|
+| 0xd69be738 | out | 0xa8b030aece20f8254da182e3a45e73a0934a04f6 |  | 92 | 6.608e+07 | 2025-04-03 | 2025-04-06 |  | 3.898e+06 |
+| 0xd69be738 | out | 0x346fe1d8528e62dce4ba51a5358058d28752ac96 |  | 78 | 5.649e+07 | 2025-04-03 | 2025-04-06 |  | 3.91e+06 |
+| 0xd69be738 | out | 0x9036e8c496dae179d844dd007bcb65c2f01fb811 |  | 78 | 5.626e+07 | 2025-04-05 | 2025-04-06 |  | 3.718e+06 |
+| 0xd69be738 | out | 0x73d852ebe31ec9a4081dd65fb78c45d4b645ea3c |  | 29 | 1.928e+07 | 2025-04-05 | 2025-04-06 |  | 3.736e+06 |
+| 0xd189664c | in | 0x49cd41c041284f2cb2fcf176265c769458c495e8 |  | 121 | 2.426e+06 | 2025-07-20 | 2026-01-27 | 0 | 3.1e+05 |
+| 0xf705fa04 | out | 0x06dc51826bc524d9a83770e7de9dd7e005b04524 |  | 622 | 1.875e+06 | 2026-05-14 | 2026-12-04 | 6.743e+04 | 0 |
+| 0xb68a63d9 | out | 0xf705fa045201391d9632b7f3cde06a5e24453ca7 |  | 91 | 1.528e+06 | 2025-09-25 | 2025-09-25 |  | 1.528e+06 |
+| 0xf705fa04 | in | 0xb68a63d94676c8630eb3471d82d3d47b7533c568 |  | 91 | 1.528e+06 | 2025-09-25 | 2025-09-25 | 0 | 1.528e+06 |
+| 0xbd027484 | out | 0xb68a63d94676c8630eb3471d82d3d47b7533c568 |  | 45 | 1.119e+06 | 2025-06-21 | 2025-06-21 |  | 1.119e+06 |
+| 0xb68a63d9 | in | 0xbd027484ac08dd72d33de877fdb7b1d1fc59aba7 |  | 45 | 1.119e+06 | 2025-06-21 | 2025-06-21 |  | 1.119e+06 |
+| 0xbd027484 | in | 0xd69be738370bc835e854a447f2a8d96619f91ed8 |  | 58 | 1.053e+06 | 2025-05-09 | 2025-05-09 |  | 1.053e+06 |
+| 0xf705fa04 | in | 0x6916cc00aa1c3e75ecf4081df7cae7d2f3592fd4 | x6916Cc00AA1c3e75ECf4081DF7c | 148 | 4.198e+05 | 2026-04-29 | 2026-12-19 | 5e+04 | 0 |
+| 0xf705fa04 | out | 0xa1637e689a20a163ff07daab425c610c5ea44dd3 |  | 87 | 2.392e+05 | 2026-12-07 | 2026-12-20 | 3.003e+04 | 0 |
+| 0xd189664c | out | 0x52e5a051ecdb72c973efcba97d375e0d1eea920a |  | 3 | 2e+05 | 2026-06-20 | 2026-06-20 | 2e+05 | 0 |
+| 0xd189664c | in | 0x26437896ed9dfeb2f69765edcafe8fdceaab39ae |  | 5 | 1.96e+05 | 2026-06-17 | 2026-06-17 | 1.96e+05 | 0 |
+| 0xd189664c | in | 0x84cfffc3f16dcc353094de30d4a45226eccd2f63 |  | 4 | 1.15e+05 | 2026-04-29 | 2026-05-01 | 1.15e+05 | 0 |
+| HaileyWelch | in | 0xf705fa045201391d9632b7f3cde06a5e24453ca7 |  | 14 | 5.904e+04 | 2026-05-14 | 2026-12-17 | 2.5e+04 | 0 |
+| HaileyWelch | in | 0xab155a20ff29debee4128e9dd1ea6ab8541c46e5 |  | 7 | 1.217e+04 | 2026-11-10 | 2026-12-18 | 1.142e+04 | 0 |
+| HaileyWelch | in | 0x997cda7b31612e3c394bfb55440619f3f689251e |  | 154 | 1.159e+04 | 2026-05-08 | 2026-11-18 | 5,747 | 0 |
+| HaileyWelch | in | 0xaff3c20f506dba7a0be47f31f6767716f195c3b2 |  | 8 | 1.061e+04 | 2026-06-23 | 2026-06-23 | 7,645 | 0 |
+| 0xb68a63d9 | in | 0x7709b83b1b2fe7047e78ba3508aca6263b1d86b9 |  | 5 | 5e-06 | 2025-08-19 | 2025-09-01 |  | 5e-06 |
+| 0xbd027484 | in | 0x11cd37bb86f65419713f30673a480ea33c826872 |  | 2 | 2e-06 | 2025-05-12 | 2025-06-05 |  | 2e-06 |
+| 0xb68a63d9 | in | 0x6efb980d12b9d58de317909de940a0a071a5f3d0 |  | 2 | 2e-06 | 2025-08-21 | 2025-08-21 |  | 2e-06 |
+| 0xbd027484 | in | 0x498581ff718922c3f8e6a244956af099b2652b2b |  | 1 | 1e-06 | 2025-07-12 | 2025-07-12 |  | 1e-06 |
+
+
+## Table 18. Tier B wallets and 0x06dc5182: transfers with known entities (targeted queries)
+
+Known entities: the 48 sample wallets, their owner addresses, private shared counterparties and the archived lookup addresses. receipt_classes: up to 20 largest transactions read (transfer = no OrderFilled).
+
+| target | asset | from | to | n | value | first | last | receipt_classes |
+|---|---|---|---|---|---|---|---|---|
+| 0x06dc5182 | collateral | lookup 0x06dc5182 | 0x6e1d5040 | 3 | 3e+05 | 2026-04-14 | 2026-05-15 | transfer |
+| 0x06dc5182 | collateral | 0x6e1d5040 | lookup 0x06dc5182 | 3 | 9.868e+05 | 2026-06-01 | 2026-06-06 | transfer |
+| 0x06dc5182 | collateral | lookup 0x06dc5182 | elPolloLoco | 49 | 4.116e+04 | 2026-05-03 | 2026-10-31 | trade |
+| 0x06dc5182 | collateral | lookup 0x06dc5182 | hqb.prediction | 15 | 5,960 | 2026-06-17 | 2026-11-25 | trade |
+| 0x06dc5182 | collateral | lookup 0x06dc5182 | retokloreretpo | 23 | 4.344e+04 | 2026-05-14 | 2026-08-21 | trade |
+| 0x06dc5182 | collateral | lookup 0x06dc5182 | x6916Cc00AA1c3e75ECf4081DF7c | 463 | 2.557e+05 | 2026-05-01 | 2026-12-04 | trade |
+| 0x06dc5182 | collateral | lookup 0x06dc5182 | private cp 0x2eb5714f | 2 | 5.752e+04 | 2026-03-24 | 2026-04-01 | transfer |
+| 0x06dc5182 | collateral | private cp 0x2eb5714f | lookup 0x06dc5182 | 1 | 1e+04 | 2026-03-24 | 2026-03-24 | transfer |
+| 0x06dc5182 | collateral | private cp 0x965d0b75 | lookup 0x06dc5182 | 1 | 4.5e+05 | 2026-03-30 | 2026-03-30 | transfer |
+| 0x06dc5182 | collateral | lookup 0x06dc5182 | lookup 0x5d634050 | 528 | 4,965 | 2026-06-02 | 2026-10-29 | trade |
+| 0x8dxd | collateral | 0x8dxd | Marketing101 | 2 | 2.953e+04 | 2026-07-06 | 2026-07-06 | transfer |
+| 0x8dxd | collateral | Marketing101 | 0x8dxd | 3 | 2.035e+05 | 2026-04-28 | 2026-08-10 | transfer |
+| 0x8dxd | collateral | 0x8dxd | Account88888 | 1 | 3e+04 | 2026-03-23 | 2026-03-23 | transfer |
+| 0x8dxd | collateral | Account88888 | 0x8dxd | 1 | 1e+04 | 2025-12-17 | 2025-12-17 | transfer |
+| k9Q2mX4L8A7ZP3R | collateral | k9Q2mX4L8A7ZP3R | Marketing101 | 3 | 238.1 | 2026-04-06 | 2026-07-06 | transfer |
+| k9Q2mX4L8A7ZP3R | collateral | Account88888 | k9Q2mX4L8A7ZP3R | 1 | 1e+05 | 2026-01-09 | 2026-01-09 | transfer |
+| 0x1979ae6b | collateral | 0x1979ae6b | 0x1461cc6e | 6 | 3.75e+05 | 2026-02-04 | 2026-02-28 | transfer |
+| 0x1979ae6b | collateral | 0x1461cc6e | 0x1979ae6b | 1 | 5e+04 | 2026-02-05 | 2026-02-05 | transfer |
+| 0x1979ae6b | collateral | 0x1979ae6b | private cp 0x35385f3e | 3 | 1.5e+05 | 2026-02-02 | 2026-02-25 | transfer |
+| 0x1979ae6b | collateral | 0x1979ae6b | private cp 0x4851a13a | 3 | 2.5e+05 | 2026-02-18 | 2026-02-23 | transfer |
+| 0x1979ae6b | collateral | 0x1979ae6b | private cp 0x51729bf1 | 1 | 2,117 | 2026-03-01 | 2026-03-01 | transfer |
+| 0x1979ae6b | collateral | private cp 0x51729bf1 | 0x1979ae6b | 1 | 5e+04 | 2026-02-20 | 2026-02-20 | transfer |
+| mo-money | collateral | mo-money | lookup 0x5d634050 | 2 | 43.91 | 2026-07-22 | 2026-07-23 | trade |
+| Account88888 | collateral | Account88888 | Marketing101 | 1 | 1.174 | 2026-07-06 | 2026-07-06 | transfer |
+| Account88888 | collateral | Marketing101 | Account88888 | 2 | 3,700 | 2026-08-10 | 2026-08-16 | transfer |
+| Account88888 | collateral | Account88888 | 0x8dxd | 1 | 1e+04 | 2025-12-17 | 2025-12-17 | transfer |
+| Account88888 | collateral | 0x8dxd | Account88888 | 1 | 3e+04 | 2026-03-23 | 2026-03-23 | transfer |
+| Account88888 | collateral | Account88888 | k9Q2mX4L8A7ZP3R | 1 | 1e+05 | 2026-01-09 | 2026-01-09 | transfer |
+
+
+## Table 19. Tier B wallets and 0x06dc5182: counterparties of $1,000+ in the windows around the first and last trading day
+
+| target | cp | direction | n | usd | known | tx_class | distinct_cps | max_recipients |
+|---|---|---|---|---|---|---|---|---|
+| 0x06dc5182 | 0xa1637e689a20a163ff07daab425c610c5ea44dd3 | out | 1 | 1e+05 |  | transfer | 4 | 1 |
+| 0x06dc5182 | 0x2eb5714ff6f20f5f9f7662c556dbef5e1c9bf4d4 | in | 1 | 1e+04 | private cp 0x2eb5714f | transfer | 7 | 1 |
+| 0x06dc5182 | 0x2eb5714ff6f20f5f9f7662c556dbef5e1c9bf4d4 | out | 1 | 9,993 | private cp 0x2eb5714f | transfer | 7 | 1 |
+| 0x1979ae6b | 0x93c22116e4402c9332ee6db578050e688934c072 | in | 1 | 1.99e+05 |  | transfer | 2 | 1 |
+| 0x1979ae6b | 0xd1ebe815f921b3ebbd8d9e0a4192c6ab18360f5c | out | 1 | 1.4e+05 |  | transfer | 3 | 1 |
+| 0x1979ae6b | 0x35385f3ef6c95f83fc18aae11462d3726950eac8 | out | 1 | 5e+04 | private cp 0x35385f3e | transfer | 8 | 1 |
+| 0x1979ae6b | 0x51729bf1b339d1c55216a01b087684e4e565ac35 | out | 1 | 2,117 | private cp 0x51729bf1 | transfer | 7 | 1 |
+| 0x8dxd | 0xeffcc79a8572940cee2238b44eac89f2c48fda88 | in | 1 | 4e+04 |  | transfer | 1 | 1 |
+| 0x8dxd | 0xb2a922eda6b288af1248f461afc7ab8504cf0a5d | in | 1 | 9,000 |  | transfer | 1 | 1 |
+| Account88888 | 0xf70da97812cb96acdf810712aa562db8dfa3dbef | in | 2 | 2.498e+04 |  | transfer | 857 | 1 |
+| BoneReader | 0xee65685de42f8de9a03b4c53ee77d56a20d2cfc9 | out | 2 | 3e+05 |  | transfer | 4 | 1 |
+| BoneReader | 0xee0afa1215cf55612ea3dc71b378dc10be31b8af | out | 1 | 1.43e+05 | owner of BoneReader | transfer | 14 | 1 |
+| BoneReader | 0xdb2cbd93fd461f9657b23260674190b0bf42b935 | out | 1 | 4,900 |  | transfer | 4 | 1 |
+| BoneReader | 0xf5042e6ffac5a625d4e7848e0b01373d8eb9e222 | in | 1 | 2,000 |  | transfer | 182 | 2 |
+| PurpleThunderBicycleMountain | 0x88b010951f8056b13ccdd46d16a88407664b6009 | out | 2 | 9.703e+05 |  | transfer | 3 | 1 |
+| PurpleThunderBicycleMountain | 0xe60a9b0be459d9849bc2339dac20517639ae6a47 | in | 1 | 3e+05 |  | transfer | 4 | 1 |
+| PurpleThunderBicycleMountain | 0x8749194e5105c97c3d134e974e103b44eea44ea4 | in | 1 | 1.353e+05 |  | transfer | 6 | 1 |
+| PurpleThunderBicycleMountain | 0x3a9418b2651c8164db5ebc56f12008137865e0f7 | in | 1 | 1,118 |  | transfer | 2,009 | 250 |
+| distinct-baguette | 0x4cd00e387622c35bddb9b4c962c136462338bc31 | out | 3 | 6.335e+05 |  | transfer | 919 | 1 |
+| distinct-baguette | 0xf70da97812cb96acdf810712aa562db8dfa3dbef | in | 1 | 1.668e+05 |  | transfer | 857 | 1 |
+| gabagool22 | 0x3b83f2b1ed0be7ed4b0501829a1ed0b31d40f061 | out | 1 | 1.515e+04 |  | transfer | 22 | 1 |
+| k9Q2mX4L8A7ZP3R | 0x080a53ccb5caf5949d2e67074e8629fe1f249da4 | in | 2 | 3,000 |  | transfer | 1 | 1 |
+| mo-money | 0x8a42d9194e2988138bc919ed666ab9b5bea80f71 | out | 1 | 1,139 |  | trade | 18 | 5 |
+
+
+Profile (Data API, newest 400,000 activity rows):
+
+| field | value |
+|---|---|
+| wallet | 0x06dc51826bc524d9a83770e7de9dd7e005b04524 |
+| activity_rows | 400000 |
+| activity_truncated | True |
+| first | 2026-08-13 |
+| last | 2026-12-11 |
+| fills | 371163 |
+| fill_volume | 7.427e+07 |
+| markets | 10976 |
+| buy_share | 0.9996 |
+| merge_over_volume | 0.4259 |
+| redeem_over_volume | 0.5784 |
+| split_over_volume | 0 |
+| median_buy_price | 0.6419 |
+| crypto_share | 0.9973 |
+| share_up/down | 0.05909 |
+| share_reach/dip by date | 0.5075 |
+| share_above/below on date | 0.3513 |
+| share_range | 0.06881 |
+| share_price other | 0.9382 |
+| volume_by_month | 2026-08:10,456,918;2026-09:17,989,685;2026-10:21,094,311;2026-11:20,043,708;2026-12:4,682,208 |
+| official_economic_pnl | 9.704e+05 |
+| official_volume | 1.301e+08 |
 
