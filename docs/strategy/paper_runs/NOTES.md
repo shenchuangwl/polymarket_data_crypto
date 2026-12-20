@@ -101,7 +101,7 @@ most of it is ordinary losing rounds at 0.85-0.87 and maker fills taken just bef
 No parameter was changed: the running variants stay as approved. Possible fixes, both chosen after seeing data and
 so needing a fresh out-of-sample check: skip the first 60 s of a round (window 240 s), or require a tight spread
 (ask - bid <= 0.03) before a taker entry. Waiting on the user.
-Open issue: R2 taker enters at the open of 5-minute rounds on a thin, wide book and fills far below the 0.85 band (31 of 228 settled taker fills); see NOTES.md 2026-12-19 17:16. Parameters unchanged pending the user's decision.
+Issue (addressed on 2026-12-20 by the separate variant r2_taker_5m_skip60; r2_taker_5m unchanged): R2 taker enters at the open of 5-minute rounds on a thin, wide book and fills far below the 0.85 band (31 of 228 settled taker fills); see NOTES.md 2026-12-19 17:16.
 
 ## 2026-12-19 18:37 UTC: first stage check (is the run healthy?)
 
@@ -153,3 +153,30 @@ two fixes (carry-from: taker carried +24.61 USDC for 12-20 and skips 521 held ma
 market was entered twice after the 00:28:58 restart; the only double entry is the one noted above (two taker
 positions on the 00:20 round). Maker total went from -129.21 (00:29 checkpoint) to -147.31: positions of the 00:30
 and 00:35 rounds settled since (00:30 round checked on Gamma: 3 won, ETH Up lost).
+
+## 2026-12-20 03:26 and 04:35 UTC: daily loss stop reached
+
+The whole-day stop (fix 88f1361) fired for the first time: r2_taker_5m at 03:26:43 and r2_maker_5m at 04:35:49. Their
+settled pnl for 12-20, counting all chunks, was then about -51 and -55 USDC against the 50 USDC stop (exact figures per
+day in paper_summary.md). Both place no new orders until 00:00 UTC on 12-21; the loops keep running and log each
+blocked entry as "R4: daily loss stop reached". This is the intended behaviour.
+
+## 2026-12-20 06:14 UTC: new variant r2_taker_5m_skip60
+
+The user agreed (message relayed with their Allow at 06:12 UTC) to run a fixed R2 taker next to the other two, keeping
+those two unchanged, with its own records and summary for a later out-of-sample comparison.
+
+- Rule: the same as r2_taker_5m, but it only enters with 240 s or less left in a 5-minute round
+  (`favorite.window_s` 240 instead of 300), so it skips the first 60 s of each round.
+- Why this fix and not the spread check (spread <= 0.03): the spread at placement is not recorded, so that check can't
+  be tested on the data we have; the time left is. Settled live taker fills up to the 04:09 flush, by time left at
+  placement: <= 240 s 407 fills, -19.57 USDC (-0.48 cents/share); 240-280 s 101, -21.73; 280-300 s 134, -93.68 (mean
+  fill 0.627, win rate 56%). The backtest points the same way (240-280 s: 82 fills, -3.42 cents/share).
+- Caveat: the rule was chosen after seeing this data, so only what it does from its start onward counts.
+- Kept apart: its own directory (`reports/generated/paper/r2_taker_5m_skip60/`), log (`logs/paper_r2_taker_5m_skip60.log`),
+  daily stop, exports and rows in paper_summary.md. paper_check.sh restarts it like the other two.
+- Started 2026-12-20 06:14:30 UTC (first chunk 20261220T061430Z), code commit 8de153d.
+- Comparing: on 12-20 the other two are already stopped for the day and skip60 is not, so compare skip60 with
+  r2_taker_5m from 2026-12-21 00:00 UTC onward, same days, each with its own daily stop.
+
+Variant added: r2_taker_5m_skip60 (R2 taker, enters only with 240 s or less left in a 5-minute round), started 2026-12-20 06:14:30 UTC, code commit 8de153d; compare with r2_taker_5m from 2026-12-21 00:00 UTC (NOTES.md 2026-12-20 06:14).
