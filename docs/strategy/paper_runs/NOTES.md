@@ -120,3 +120,23 @@ the comparison is for the mid-term check after 12-25. The open issue of 17:16 st
 Keepalive renewals at 19:12, 21:10 and 23:08 went through (machine up 5 h 54 min at 23:08, both loops writing).
 The container was restarted again at about 00:13 while the 23:08 keepalive was running. Last flush 00:09:35, so
 about 4 minutes of paper data are lost. Loops and keepalive restarted at 00:13.
+
+## 2026-12-20 00:18 UTC: losses since 18:37, and the daily loss stop did not hold across chunks
+
+Totals at 00:13 (all chunks, simulation only): taker 508 rounds filled, -53.95 USDC, -1.06 cents/share, t -0.52;
+maker 329 rounds filled, -137.48 USDC, -4.47 cents/share, t -1.77. At 18:37 they were +17.51 and -39.40.
+Chunk 17:14-23:14 lost -61.36 (taker) and -54.88 (maker), almost all in 19:30-21:55, a stretch with many rounds
+where two or three assets reversed together (19:30, 20:15, 20:50, 21:40: three each). All 17 taker losses of 20:xx
+checked on Gamma: resolutions match the paper settlements. The daily loss stop fired inside that chunk (taker 62,
+maker 115 refused entries).
+
+In the same chunk the round-open issue (17:16) was larger: taker entries placed with 280-300 s left made 55 of 225
+fills, 46 of them below 0.84 (mean 0.588, win rate 52%), -48.4 USDC of the chunk's -61.4.
+
+Bug found and fixed: each chunk is a new process and started its UTC day at zero, so the 50 USDC daily stop only saw
+the part of a day inside one chunk. Settled pnl on 12-19 across chunks: taker -112.09 USDC, maker more (see
+paper_summary.md per day), against a 50 USDC stop. Fix (commit 88f1361): `paper --carry-day-pnl DIR` seeds the stop
+with the settled pnl by UTC day of the other chunks; paper_loop.sh passes it. Positions an interrupted chunk left
+unsettled are not carried. The loops were stopped right after a flush at 00:18:43 and restarted with the fix, so
+nothing was lost. Results on 12-18 and 12-19 were produced without a whole-day stop and are not comparable with the
+backtest, which enforces it; from 12-20 they are.
