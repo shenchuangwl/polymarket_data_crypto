@@ -79,25 +79,46 @@ class PaperTrader:
         self.ping_every = float(ws.get("heartbeat_interval_seconds", 10))
         self.stale_after = float(ws.get("stale_after_seconds", 30))
 
-    def carry_day_pnl(self, root: str | Path) -> dict[str, float]:
+    def carry_day_pnl(self, root: str | Path, open_within_s: float = 2 * 86400.0) -> dict[str, float]:
         """Seed the daily loss stop (R4) with the realized pnl of earlier chunks of the same run: every sibling
         directory of out_dir under `root` with a settlements file, summed by UTC day. Without this each chunk of a
         long run started its day at zero and the stop never saw the whole day. Positions an interrupted chunk left
-        unsettled are not counted (they settle only in paper-report --settle)."""
-        from pmresearch.strategy.paper_report import _read
+        unsettled (rounds that ended within `open_within_s`) are settled here from Gamma (public, read-only) the same
+        way paper-report --settle does; if Gamma can't be reached they are left out and stats say so."""
+        from pmresearch.strategy.paper_report import _read, combine, leftovers, settle_leftovers
         root, own = Path(root), self.out_dir.resolve()
+        sibs = [q for q in sorted(root.iterdir()) if q.is_dir() and q.resolve() != own] if root.exists() else []
         days: dict[str, float] = {}
-        for d in sorted(q for q in root.iterdir() if q.is_dir()) if root.exists() else []:
-            if d.resolve() == own:
-                continue
+        for d in sibs:
             st = _read(d, "settlements")
             if st.empty or "day" not in st or "pnl" not in st:
                 continue
             for day, v in st.groupby("day")["pnl"].sum().items():
                 days[str(day)] = days.get(str(day), 0.0) + float(v)
+        n_open = 0
+        if sibs and self.gamma is not None:
+            fr = combine([("v", d) for d in sibs]).get("v", {})
+            lo = leftovers(fr) if fr else pd.DataFrame()
+            mk = fr.get("markets", pd.DataFrame()) if fr else pd.DataFrame()
+            if not lo.empty and not mk.empty and "end_ts" in mk:
+                recent = set(mk.loc[mk["end_ts"] >= time.time() - open_within_s, "cid"])
+                cids = sorted(set(lo["cid"]) & recent)
+                try:
+                    winners = self.fetch_winners(cids)
+                except Exception as e:                   # never block a chunk start on this
+                    winners = {}
+                    self.stats["carried_open_error"] = f"{type(e).__name__}: {e}"[:200]
+                winners = {c: w for c, w in winners.items() if c in recent}
+                st = settle_leftovers(fr, winners)["settlements"]
+                if "settled_by" in st:
+                    new = st[st["settled_by"] == "paper-report"]
+                    n_open = len(new)
+                    for day, v in new.groupby("day")["pnl"].sum().items():
+                        days[str(day)] = days.get(str(day), 0.0) + float(v)
         for day, v in days.items():
             self.engine.broker.realized_by_day[day] += v
         self.stats["carried_day_pnl"] = {k: round(v, 4) for k, v in sorted(days.items())}
+        self.stats["carried_open_positions"] = n_open
         return days
 
     def skip_held_markets(self, root: str | Path) -> int:

@@ -692,7 +692,8 @@ def cmd_paper(ctx: Ctx) -> int:
         held = pt.skip_held_markets(a.carry_from)
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         print(f"daily loss stop: carried realized pnl {carried.get(today, 0.0):+.2f} USDC for {today} from earlier "
-              f"chunks; {held} markets already held by earlier chunks are skipped")
+              f"chunks ({pt.stats.get('carried_open_positions', 0)} positions they left open settled from Gamma); "
+              f"{held} markets already held by earlier chunks are skipped")
     enabled = [r for r, on in (("R1", params.pair.enabled), ("R2", params.favorite.enabled), ("R6", params.mid.enabled)) if on]
     print(f"paper trading {', '.join(enabled)} on {', '.join(sorted(params.cadences()))} rounds of "
           f"{', '.join(params.assets)} for {a.minutes:g} min (simulation: no orders are sent) -> {out_dir}")
