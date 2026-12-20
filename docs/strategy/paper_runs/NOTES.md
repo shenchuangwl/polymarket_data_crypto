@@ -134,9 +134,14 @@ In the same chunk the round-open issue (17:16) was larger: taker entries placed 
 fills, 46 of them below 0.84 (mean 0.588, win rate 52%), -48.4 USDC of the chunk's -61.4.
 
 Bug found and fixed: each chunk is a new process and started its UTC day at zero, so the 50 USDC daily stop only saw
-the part of a day inside one chunk. Settled pnl on 12-19 across chunks: taker -112.09 USDC, maker more (see
-paper_summary.md per day), against a 50 USDC stop. Fix (commit 88f1361): `paper --carry-day-pnl DIR` seeds the stop
-with the settled pnl by UTC day of the other chunks; paper_loop.sh passes it. Positions an interrupted chunk left
-unsettled are not carried. The loops were stopped right after a flush at 00:18:43 and restarted with the fix, so
-nothing was lost. Results on 12-18 and 12-19 were produced without a whole-day stop and are not comparable with the
-backtest, which enforces it; from 12-20 they are.
+the part of a day inside one chunk. Settled pnl on 12-19 across chunks: taker -112.09 USDC (maker see
+paper_summary.md per day), against a 50 USDC stop. Results on 12-18 and 12-19 were produced without a whole-day stop
+and are not comparable with the backtest, which enforces it; from 12-20 they are.
+A second, smaller fault showed up when the loops were restarted for the fix at 00:18:43: the new chunk entered two
+markets of the 00:20 round that the stopped chunk already held, so that round counts twice for the taker (two
+10-share positions). The same can happen after any restart.
+Fixes: commit 88f1361 (whole-day stop) and 926d268 (`paper --carry-from DIR`, used by paper_loop.sh: seed the stop
+with the settled pnl by UTC day of the other chunks, and skip markets they already hold). Positions an interrupted
+chunk left unsettled are not carried into the stop; they settle in paper-report --settle. Loops restarted right
+after a flush at 00:18:43 and again at 00:28:58 (no data lost; the chunks stopped then hold open positions on the
+00:20 and 00:30 rounds, settled from Gamma by paper-report).
