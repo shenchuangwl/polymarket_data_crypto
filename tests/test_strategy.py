@@ -329,3 +329,24 @@ def test_paper_export_roundtrip_csv(tmp_path):
     assert (out / "orders.csv.gz").exists() and (out / "stats.json").exists() and not (out / "settlements.csv.gz").exists()
     fr = combine(find_runs(tmp_path / "git"))["r2_maker_5m"]
     assert fr["orders"].loc[0, "filled"] == 5.0 and not bool(fr["markets"].loc[0, "settled"])
+
+
+def test_paper_carries_day_pnl_from_earlier_chunks(tmp_path):
+    from pmresearch.strategy.paper import PaperTrader
+
+    class Cfg:
+        def get(self, key, default=None):
+            return {"url": "wss://example.invalid"} if key == "apis.clob.ws_market" else default
+
+    root = tmp_path / "r2_taker_5m"
+    for name, rows in (("c1", [("2026-12-19", -30.0), ("2026-12-19", -15.0), ("2026-12-18", 5.0)]),
+                       ("c2", [("2026-12-19", -10.0)])):
+        (root / name).mkdir(parents=True)
+        pd.DataFrame([{"day": d, "pnl": v} for d, v in rows]).to_parquet(root / name / "settlements.parquet")
+    (root / "c3").mkdir()
+    pd.DataFrame([{"day": "2026-12-19", "pnl": -99.0}]).to_parquet(root / "c3" / "settlements.parquet")  # own dir
+    pt = PaperTrader(Cfg(), params(favorite={"enabled": True}), root / "c3")
+    days = pt.carry_day_pnl(root)
+    assert days == {"2026-12-18": 5.0, "2026-12-19": -55.0}
+    ts = pd.Timestamp("2026-12-19 12:00", tz="UTC").timestamp()
+    assert pt.engine.broker.realized_today(ts) == pytest.approx(-55.0)

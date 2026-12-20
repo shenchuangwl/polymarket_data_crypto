@@ -25,7 +25,7 @@ while :; do
   STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
   echo "$(date -u +%FT%TZ) chunk $STAMP start (${CHUNK} min)" >> "logs/paper_${VARIANT}.log"
   "$PY" -m pmresearch --no-progress paper --variant "$VARIANT" --minutes "$CHUNK" --settle-wait-min 10 \
-      --out "$ROOT/$VARIANT/$STAMP" >> "logs/paper_${VARIANT}.log" 2>&1
+      --out "$ROOT/$VARIANT/$STAMP" --carry-day-pnl "$ROOT/$VARIANT" >> "logs/paper_${VARIANT}.log" 2>&1
   rc=$?
   echo "$(date -u +%FT%TZ) chunk $STAMP end rc=$rc" >> "logs/paper_${VARIANT}.log"
   [ "$rc" -eq 0 ] || sleep 30
