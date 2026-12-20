@@ -100,6 +100,27 @@ class PaperTrader:
         self.stats["carried_day_pnl"] = {k: round(v, 4) for k, v in sorted(days.items())}
         return days
 
+    def skip_held_markets(self, root: str | Path) -> int:
+        """After a restart, do not enter a round again that an earlier chunk of the same run already holds: the
+        R2 / R6 rule state is marked done for every market with a fill in another chunk under `root` (one entry
+        per market, as within a chunk). Returns how many markets were marked."""
+        from pmresearch.strategy.paper_report import _read
+        from pmresearch.strategy.rules import LeaderBuy
+        root, own = Path(root), self.out_dir.resolve()
+        held: set[str] = set()
+        for d in sorted(q for q in root.iterdir() if q.is_dir()) if root.exists() else []:
+            if d.resolve() == own:
+                continue
+            o = _read(d, "orders")
+            if not o.empty and {"cid", "filled"} <= set(o.columns):
+                held |= set(o.loc[o["filled"] > 0, "cid"].astype(str))
+        for r in self.engine.rules:
+            if isinstance(r, LeaderBuy):
+                for cid in held:
+                    r.state.setdefault(cid, {"oid": None, "done": True})["done"] = True
+        self.stats["skipped_held_markets"] = len(held)
+        return len(held)
+
     # ------------------------------------------------------------------ markets
     def add_rows(self, rows: list[dict]) -> int:
         n = 0
