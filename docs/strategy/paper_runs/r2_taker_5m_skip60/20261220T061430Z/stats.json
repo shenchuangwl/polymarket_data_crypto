@@ -1,14 +1,14 @@
 {
-  "messages": 819544,
-  "prints": 8999,
-  "quotes": 2823060,
-  "reconnects": 0,
-  "discoveries": 20,
+  "messages": 15696821,
+  "prints": 188826,
+  "quotes": 54347942,
+  "reconnects": 9,
+  "discoveries": 359,
   "carried_day_pnl": {},
   "skipped_held_markets": 0,
-  "tracked_markets": 40,
-  "settled": 16,
+  "tracked_markets": 328,
+  "settled": 288,
   "unresolved_with_positions": 0,
-  "orders": 16,
-  "fills": 16
+  "orders": 143,
+  "fills": 146
 }
