@@ -6,6 +6,7 @@
 ## [未发布]
 
 ### 新增
+- 高盈利钱包研究（阶段 W2，只读公开接口）：`scripts/wallet_fill_timing.py` 统计每笔买入离市场结束的秒数及各时段的胜率和每份盈亏；`scripts/wallet_markout.py` 抽样看成交后 10 秒、60 秒、300 秒和结算时同一结果的价格（按市场取公开成交记录，并发请求，存档写入加锁）；`scripts/wallet_w2_evidence.py` 用画像结果生成每个地址的证据卡和带人工归类的汇总表。
 - 高盈利钱包研究（阶段 W1，只读公开接口）：`scripts/wallet_candidates.py` 从全部历史 Crypto 排行榜和官方统计生成候选名单、官方日序列和高频钱包的 3 天窗口；`scripts/fetch_wallet_window.py` 只抓窗口内的成交；`scripts/wallet_sample.py` 对账、算 Crypto 占比（另加一组补充关键词，不改已存的市场分类）、可观测指标和估计的吃单比例，并生成报告表格。
 - **策略引擎**（`pmresearch/strategy/`，只模拟，不签名、不下单、不需要密钥）：阶段 D、E 的规则写成代码。
   R1 双边挂单配对（先买 ≤0.35 的便宜边，第二条腿锁定每套成本 ≤0.95，超时不补就持有未对冲的一腿到结算）、
