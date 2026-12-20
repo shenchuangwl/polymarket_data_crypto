@@ -1,12 +1,12 @@
 {
-  "messages": 3691137,
-  "prints": 47523,
-  "quotes": 12054702,
-  "reconnects": 0,
-  "discoveries": 80,
-  "tracked_markets": 88,
-  "settled": 64,
+  "messages": 16677110,
+  "prints": 211383,
+  "quotes": 57455608,
+  "reconnects": 12,
+  "discoveries": 358,
+  "tracked_markets": 328,
+  "settled": 288,
   "unresolved_with_positions": 0,
-  "orders": 64,
-  "fills": 64
+  "orders": 225,
+  "fills": 226
 }

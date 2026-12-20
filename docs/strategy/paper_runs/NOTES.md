@@ -114,3 +114,9 @@ taker 303 rounds filled, +17.51 USDC, +0.58 cents/share, +0.007 per USDC, per-ro
 maker 217 rounds filled, -39.40 USDC, -1.96 cents/share, -0.023 per USDC, per-round mean -0.182 USDC, t -0.67.
 Same sign as the stage F backtest (taker +0.99 cents/share, t 0.66; maker -0.82, t -0.47) and well inside noise;
 the comparison is for the mid-term check after 12-25. The open issue of 17:16 still stands.
+
+## 2026-12-20 00:13 UTC: second platform restart during a keepalive
+
+Keepalive renewals at 19:12, 21:10 and 23:08 went through (machine up 5 h 54 min at 23:08, both loops writing).
+The container was restarted again at about 00:13 while the 23:08 keepalive was running. Last flush 00:09:35, so
+about 4 minutes of paper data are lost. Loops and keepalive restarted at 00:13.
