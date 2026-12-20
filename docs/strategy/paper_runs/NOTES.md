@@ -193,3 +193,11 @@ Variant added: r2_taker_5m_skip60 (R2 taker, enters only with 240 s or less left
 
 Checked at 06:29: the new chunks started with the fix (taker 20261220T062910Z carried -38.64 USDC for 12-20 with 22
 positions settled from Gamma; maker 20261220T062911Z carried -52.83 with 15), matching paper_summary.md.
+
+## 2026-12-20 06:37 UTC: scheduled check
+
+Healthy: machine up 6 h 24 min since the 00:13 restart, keepalive until about 08:06, three loops writing, findings none.
+r2_taker_5m trades again on 12-20 after the stop fix (4 orders in the new chunk); r2_maker_5m stays stopped for the day.
+r2_taker_5m_skip60 after 23 minutes: 16 filled rounds, 12 settled, all 12 won, +23.79 USDC. Far too few rounds to judge,
+and its t (16.39) means nothing with no losses yet. 4 of its 16 fills were below 0.85 (lowest 0.78), so some fills
+below the band still happen when it enters at 240 s left.
