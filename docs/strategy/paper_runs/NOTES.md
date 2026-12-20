@@ -145,3 +145,11 @@ with the settled pnl by UTC day of the other chunks, and skip markets they alrea
 chunk left unsettled are not carried into the stop; they settle in paper-report --settle. Loops restarted right
 after a flush at 00:18:43 and again at 00:28:58 (no data lost; the chunks stopped then hold open positions on the
 00:20 and 00:30 rounds, settled from Gamma by paper-report).
+
+## 2026-12-20 00:37 UTC: scheduled check
+
+Healthy: machine up 23 min since the 00:13 restart, keepalive running until about 02:11, both loops writing with the
+two fixes (carry-from: taker carried +24.61 USDC for 12-20 and skips 521 held markets, maker +8.27 and 339). No
+market was entered twice after the 00:28:58 restart; the only double entry is the one noted above (two taker
+positions on the 00:20 round). Maker total went from -129.21 (00:29 checkpoint) to -147.31: positions of the 00:30
+and 00:35 rounds settled since (00:30 round checked on Gamma: 3 won, ETH Up lost).

@@ -1,6 +1,6 @@
 # Paper run status
 
-Last check: 2026-12-20T00:37:26Z. Simulation only (no orders, no keys).
+Last check: 2026-12-20T00:38:02Z. Simulation only (no orders, no keys).
 
 - r2_maker_5m: 10 chunks; latest 20261220T002900Z (reconnects 0, orders 4, fills 11); all chunks: rounds filled 343, pnl -147.31 USDC, -4.58 cents/share, t -1.86
 - r2_taker_5m: 10 chunks; latest 20261220T002900Z (reconnects 0, orders 4, fills 4); all chunks: rounds filled 525, pnl -37.36 USDC, -0.71 cents/share, t -0.36
