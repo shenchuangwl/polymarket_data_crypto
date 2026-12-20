@@ -376,3 +376,68 @@ def test_paper_skips_markets_held_by_earlier_chunks(tmp_path):
     for c in ("c1", "c2"):
         pt.handle_rows([{"event_type": "book", "asset_id": f"{c}u", "best_bid": 0.88, "best_ask": 0.90}], t)
     assert [o.cid for o in pt.engine.broker.orders.values()] == ["c2"]   # c1 is held by the earlier chunk
+
+
+def test_skip60_variant_enters_only_in_the_last_240s(tmp_path):
+    import time as _time
+    from pmresearch.strategy.paper import PaperTrader, eligible_rows
+    from pmresearch.strategy.variants import STANDARD, overrides_for
+
+    class Cfg:
+        def get(self, key, default=None):
+            return {"url": "wss://example.invalid"} if key == "apis.clob.ws_market" else default
+
+    assert "r2_taker_5m_skip60" not in STANDARD               # not part of the standard backtest set
+    p = load_params(None, overrides_for("r2_taker_5m_skip60"))
+    assert p.favorite.window_s == 240.0 and p.favorite.order_type == "taker" and not p.pair.enabled
+    pt = PaperTrader(Cfg(), p, tmp_path / "out")
+    now = _time.time()
+    mdf = pd.DataFrame([{"condition_id": c, "end_date": pd.Timestamp(now + secs, unit="s").tz_localize(None),
+                         "is_updown": True, "cadence": "5m", "crypto_asset": "BTC", "token_ids": f'["{c}u", "{c}d"]',
+                         "outcomes": '["Up", "Down"]', "question": "q", "closed": False}
+                        for c, secs in (("open", 290), ("late", 200))])
+    pt.add_rows(eligible_rows(mdf, p))
+    t = now + 10                                             # 280 s left in "open", 190 s left in "late"
+    for c in ("open", "late"):
+        pt.handle_rows([{"event_type": "book", "asset_id": f"{c}u", "best_bid": 0.88, "best_ask": 0.90}], t)
+    assert [o.cid for o in pt.engine.broker.orders.values()] == ["late"]
+
+
+def test_paper_carry_settles_positions_left_open_by_interrupted_chunks(tmp_path):
+    import time as _time
+    from pmresearch.strategy.paper import PaperTrader
+
+    class Cfg:
+        def get(self, key, default=None):
+            return {"url": "wss://example.invalid"} if key == "apis.clob.ws_market" else default
+
+    class Gamma:
+        def __init__(self, fail=False):
+            self.fail, self.asked = fail, []
+
+        def collect_by_conditions(self, cids, force=False):
+            self.asked.append(list(cids))
+            if self.fail:
+                raise RuntimeError("offline")
+            return pd.DataFrame([{"condition_id": c, "winning_outcome_index": 0} for c in cids]), pd.DataFrame()
+
+    now = _time.time()
+    root = tmp_path / "r2_taker_5m"
+    (root / "old").mkdir(parents=True)                        # interrupted: three filled positions, one settled
+    pd.DataFrame([{"oid": f"o{i}", "cid": c, "outcome": o, "rule": "R2", "filled": 10.0, "cost": 9.0, "fees": 0.0}
+                  for i, (c, o) in enumerate((("won", 0), ("lost", 1), ("done", 0), ("stale", 0)))]
+                 ).to_parquet(root / "old" / "orders.parquet")
+    end = now - 600
+    pd.DataFrame([{"cid": c, "end_ts": (now - 5 * 86400 if c == "stale" else end), "cadence": "5m", "asset": "BTC",
+                   "settled": c == "done"} for c in ("won", "lost", "done", "stale")]).to_parquet(root / "old" / "markets.parquet")
+    day = pd.Timestamp(end + 60, unit="s").strftime("%Y-%m-%d")
+    pd.DataFrame([{"day": day, "cid": "done", "pnl": 1.0}]).to_parquet(root / "old" / "settlements.parquet")
+    g = Gamma()
+    pt = PaperTrader(Cfg(), params(favorite={"enabled": True}), root / "new", gamma=g)
+    days = pt.carry_day_pnl(root)
+    assert g.asked == [["lost", "won"]]                       # the settled one and the old one are not asked for
+    assert days[day] == pytest.approx(1.0 + 1.0 - 9.0)        # done +1, won +1, lost -9
+    assert pt.stats["carried_open_positions"] == 2
+    pt2 = PaperTrader(Cfg(), params(favorite={"enabled": True}), root / "new2", gamma=Gamma(fail=True))
+    assert pt2.carry_day_pnl(root) == {day: 1.0}             # Gamma down: only settled rows, the chunk still starts
+    assert "offline" in pt2.stats["carried_open_error"]
