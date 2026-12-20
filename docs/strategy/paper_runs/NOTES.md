@@ -156,10 +156,18 @@ and 00:35 rounds settled since (00:30 round checked on Gamma: 3 won, ETH Up lost
 
 ## 2026-12-20 03:26 and 04:35 UTC: daily loss stop reached
 
-The whole-day stop (fix 88f1361) fired for the first time: r2_taker_5m at 03:26:43 and r2_maker_5m at 04:35:49. Their
-settled pnl for 12-20, counting all chunks, was then about -51 and -55 USDC against the 50 USDC stop (exact figures per
-day in paper_summary.md). Both place no new orders until 00:00 UTC on 12-21; the loops keep running and log each
-blocked entry as "R4: daily loss stop reached". This is the intended behaviour.
+The whole-day stop (fix 88f1361) fired for the first time: r2_taker_5m at 03:26:43 and r2_maker_5m at 04:35:49. The
+loops keep running and log each blocked entry as "R4: daily loss stop reached".
+
+Fault found at 06:20 (fixed in a1fa44c): the stop only counted the settlement rows of earlier chunks, not positions that
+chunks stopped by a restart still held. At the end of 12-20's stops the stop counted taker -51.13 and maker -54.73 USDC;
+with those positions settled from Gamma (as paper-report --settle does) the 12-20 results are taker -38.64 and maker
+-52.83 (paper_summary.md, rounds ending 12-20). The taker stop therefore fired too early: 11 taker positions from the
+chunks stopped around 00:13-00:29 won +12.49 net and were not counted. The maker stop would have fired anyway. With the
+fix, each new chunk settles such positions from Gamma (public, read-only) before it starts; checked with a 6-second dry
+run at 06:25 against the real taker chunks: it carried -38.64 for 12-20 (22 positions settled), matching paper_summary.
+So from the next taker chunk (about 06:30-06:40) r2_taker_5m may trade again on 12-20 until the whole-day loss reaches
+50 USDC; r2_maker_5m stays stopped until 00:00 UTC on 12-21.
 
 ## 2026-12-20 06:14 UTC: new variant r2_taker_5m_skip60
 
@@ -175,8 +183,13 @@ those two unchanged, with its own records and summary for a later out-of-sample 
 - Caveat: the rule was chosen after seeing this data, so only what it does from its start onward counts.
 - Kept apart: its own directory (`reports/generated/paper/r2_taker_5m_skip60/`), log (`logs/paper_r2_taker_5m_skip60.log`),
   daily stop, exports and rows in paper_summary.md. paper_check.sh restarts it like the other two.
-- Started 2026-12-20 06:14:30 UTC (first chunk 20261220T061430Z), code commit 8de153d.
+- Started 2026-12-20 06:14:30 UTC (first chunk 20261220T061430Z), code commit 8de153d. Its first four entries
+  (06:16) were all placed at exactly 240 s left, the first moment the rule allows; to watch: whether fills there
+  stay inside the band or show the same thin-book effect one minute later.
 - Comparing: on 12-20 the other two are already stopped for the day and skip60 is not, so compare skip60 with
   r2_taker_5m from 2026-12-21 00:00 UTC onward, same days, each with its own daily stop.
 
 Variant added: r2_taker_5m_skip60 (R2 taker, enters only with 240 s or less left in a 5-minute round), started 2026-12-20 06:14:30 UTC, code commit 8de153d; compare with r2_taker_5m from 2026-12-21 00:00 UTC (NOTES.md 2026-12-20 06:14).
+
+Checked at 06:29: the new chunks started with the fix (taker 20261220T062910Z carried -38.64 USDC for 12-20 with 22
+positions settled from Gamma; maker 20261220T062911Z carried -52.83 with 15), matching paper_summary.md.
