@@ -687,6 +687,12 @@ def cmd_paper(ctx: Ctx) -> int:
     client = ctx.light_client()
     pt = PaperTrader(ctx.cfg, params, out_dir, GammaCollector(ctx.cfg, client, storage=None),
                      FeeModel.from_config(ctx.cfg), TakerDelayModel.from_config(ctx.cfg), horizon_min=a.horizon_min)
+    if a.carry_from:                                     # earlier chunks of a long run: whole-day loss stop, and
+        carried = pt.carry_day_pnl(a.carry_from)         # no second entry in a round an earlier chunk holds
+        held = pt.skip_held_markets(a.carry_from)
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        print(f"daily loss stop: carried realized pnl {carried.get(today, 0.0):+.2f} USDC for {today} from earlier "
+              f"chunks; {held} markets already held by earlier chunks are skipped")
     enabled = [r for r, on in (("R1", params.pair.enabled), ("R2", params.favorite.enabled), ("R6", params.mid.enabled)) if on]
     print(f"paper trading {', '.join(enabled)} on {', '.join(sorted(params.cadences()))} rounds of "
           f"{', '.join(params.assets)} for {a.minutes:g} min (simulation: no orders are sent) -> {out_dir}")
@@ -1345,6 +1351,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--horizon-min", type=float, default=20.0, help="track rounds ending within this many minutes")
     s.add_argument("--settle-wait-min", type=float, default=10.0, help="after the run, wait this long for results")
     s.add_argument("--out", default=None, help="output dir (default reports/generated/paper/<stamp>)")
+    s.add_argument("--carry-from", default=None, metavar="DIR",
+                   help="earlier chunks of the same run under DIR (paper_loop.sh): seed the daily loss stop with "
+                        "their settled pnl and skip markets they already hold")
     s.set_defaults(func=cmd_paper, network=True)
 
     s = sub.add_parser("paper-report", help="combine paper-trading chunks per variant (and settle leftovers)")

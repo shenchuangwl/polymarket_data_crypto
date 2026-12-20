@@ -53,7 +53,8 @@ def export(runs: list[tuple[str, Path]], dest: str | Path) -> int:
         for name in EXPORT:
             df = _read(d, name)
             if not df.empty:
-                df.to_csv(out / f"{name}.csv.gz", index=False, compression="gzip")
+                df.to_csv(out / f"{name}.csv.gz", index=False,  # mtime 0: same data, same bytes
+                          compression={"method": "gzip", "mtime": 0})
         for name in ("stats.json", "params.json"):
             if (d / name).exists():
                 shutil.copyfile(d / name, out / name)
