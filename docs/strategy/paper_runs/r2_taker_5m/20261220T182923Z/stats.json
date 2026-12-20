@@ -1,0 +1,19 @@
+{
+  "messages": 238381,
+  "prints": 2844,
+  "quotes": 930644,
+  "reconnects": 0,
+  "discoveries": 5,
+  "carried_day_pnl": {
+    "2026-12-18": 30.8693,
+    "2026-12-19": -108.0318,
+    "2026-12-20": -56.7635
+  },
+  "carried_open_positions": 19,
+  "skipped_held_markets": 715,
+  "tracked_markets": 28,
+  "settled": 4,
+  "unresolved_with_positions": 0,
+  "orders": 0,
+  "fills": 0
+}
