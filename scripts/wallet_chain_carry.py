@@ -22,8 +22,15 @@ official numbers were read in the same run.
 
 Writes --out/legs.csv and --out/wallets.csv.
 
+--scan W ... (instead of --pairs) finds the pairs itself: every ERC-1155 transfer of the Polymarket token contracts
+(CTF, V3 position manager) to or from W, cached under --out/scan/, without Polymarket contracts and the zero address;
+transactions that carry a Data API activity row of W (trades, splits, merges, redemptions, conversions, rewards)
+are trades or settlements and are dropped, the rest are read from their receipts as in step 2. The sender's avg_price
+then comes from /v2/positions?user=<sender>&condition=<condition> (OPEN and CLOSED).
+
     POLYGON_RPC_URL=... .venv/bin/python scripts/wallet_chain_carry.py --pairs <sender>:<receiver> ... \
         [--group name=addr1,addr2] [--cash settlement/cash_pnl.csv settlement_groups/cash_pnl.csv]
+    POLYGON_RPC_URL=... .venv/bin/python scripts/wallet_chain_carry.py --scan <wallet> ... --out .../carry_scan
 """
 from __future__ import annotations
 
@@ -35,6 +42,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from pmresearch.chain_receipts import infra_addresses
 from wallet_chain_common import OUT, data_rows, load_wallets, reader
 
 GAMMA = "https://gamma-api.polymarket.com"
@@ -72,9 +80,56 @@ def carry_terms(legs: pd.DataFrame) -> pd.DataFrame:
     return out.reset_index()
 
 
+def scan_wallet(cr, wallet: str, token_contracts: set[str], skip: set[str], cache: Path,
+                max_pages: int) -> tuple[pd.DataFrame, dict]:
+    """Every ERC-1155 leg of the given token contracts to or from `wallet` whose counterparty is not in `skip`
+    (Polymarket contracts, the zero address). Cached per wallet; returns (legs, stats)."""
+    p = cache / f"{wallet}.parquet"
+    sp = cache / f"{wallet}.json"
+    if p.exists() and sp.exists():
+        return pd.read_parquet(p), json.loads(sp.read_text())
+    rows, stats = [], {"wallet": wallet}
+    for d, key in (("in", "to_address"), ("out", "from_address")):
+        n_all, trunc = 0, False
+        for x in cr.asset_transfers(category=("erc1155",), max_pages=max_pages, **{key: wallet}):
+            if x.get("_truncated"):
+                trunc = True
+                break
+            contract = ((x.get("rawContract") or {}).get("address") or "").lower()
+            if contract not in token_contracts:
+                continue
+            cp = ((x.get("from") if d == "in" else x.get("to")) or "").lower()
+            for mm in x.get("erc1155Metadata") or []:
+                n_all += 1
+                if cp in skip:
+                    continue
+                rows.append({"sender": cp if d == "in" else wallet, "receiver": wallet if d == "in" else cp,
+                             "tx_hash": x["hash"].lower(), "block": int(x["blockNum"], 16),
+                             "ts": (x.get("metadata") or {}).get("blockTimestamp"), "token_contract": contract,
+                             "token_id": str(int(mm["tokenId"], 16)), "shares": int(mm["value"], 16) / 1e6})
+        stats[f"legs_{d}"], stats[f"truncated_{d}"] = n_all, trunc
+    legs = pd.DataFrame(rows, columns=["sender", "receiver", "tx_hash", "block", "ts", "token_contract", "token_id",
+                                       "shares"])
+    stats["legs_with_counterparties"] = len(legs)
+    cache.mkdir(parents=True, exist_ok=True)
+    legs.to_parquet(p, index=False)
+    sp.write_text(json.dumps(stats))
+    return legs, stats
+
+
+def activity_hashes(client, wallet: str, max_pages: int) -> tuple[set[str], bool]:
+    """Transaction hashes of every Data API activity row of the wallet (all types; data_rows adds start=1)."""
+    rows, trunc = data_rows(client, "/v2/activity", {"user": wallet, "sort_direction": "DESC"}, max_pages,
+                            "data_activity")
+    return {str(r.get("transaction_hash") or "").lower() for r in rows}, trunc
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--pairs", nargs="+", required=True, help="sender:receiver (addresses or names)")
+    ap.add_argument("--pairs", nargs="*", default=[], help="sender:receiver (addresses or names)")
+    ap.add_argument("--scan", nargs="*", default=[], help="wallets whose plain token transfers are found by a scan")
+    ap.add_argument("--scan-pages", type=int, default=3000, help="ERC-1155 pages (1000 legs) per wallet and side")
+    ap.add_argument("--activity-pages", type=int, default=600)
     ap.add_argument("--group", nargs="*", default=[], help="name=addr1,addr2,... summed in wallets.csv")
     ap.add_argument("--cash", nargs="*", default=[str(OUT / "settlement" / "cash_pnl.csv"),
                                                     str(OUT / "settlement_groups" / "cash_pnl.csv")])
@@ -93,8 +148,34 @@ def main() -> int:
     names = {w["wallet"].lower(): (w["name"] or w["wallet"][:10]) for w in allw}
     res = lambda x: by_name.get(x, x).lower()  # noqa: E731
     pairs = [tuple(res(y) for y in p.split(":")) for p in a.pairs]
+    if bool(pairs) == bool(a.scan):
+        raise SystemExit("give either --pairs or --scan")
 
     rows = []
+    scan_stats = []
+    if a.scan:
+        cfg = _ctx.cfg
+        cs = cfg.get("chain.contracts") or {}
+        token_contracts = {str(cs[k]["address"]).lower() for k in ("ctf", "position_manager") if k in cs}
+        skip = set(infra_addresses(cfg)) | {"0x" + "00" * 20}
+        frames = []
+        for wlt in [res(x) for x in a.scan]:
+            legs_w, st = scan_wallet(cr, wlt, token_contracts, skip, out / "scan", a.scan_pages)
+            act, act_trunc = activity_hashes(client, wlt, a.activity_pages)
+            keep = legs_w[~legs_w["tx_hash"].isin(act)].copy()
+            keep["scanned"] = wlt
+            st.update({"activity_hashes": len(act), "activity_truncated": act_trunc,
+                       "legs_without_activity_row": len(keep), "txs_without_activity_row": int(keep["tx_hash"].nunique()),
+                       "counterparties_without_activity_row": len((set(keep["sender"]) | set(keep["receiver"])) - {wlt})})
+            scan_stats.append(st)
+            print(f"{names.get(wlt, wlt[:10])}: {st}", flush=True)
+            frames.append(keep)
+        pd.DataFrame(scan_stats).to_csv(out / "scan_stats.csv", index=False)
+        legs = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+        if legs.empty:
+            print("no token transfers outside trades and settlements", flush=True)
+            legs.to_csv(out / "legs.csv", index=False)
+            return 0
     for s, r in pairs:
         n = 0
         for x in cr.asset_transfers(from_address=s, to_address=r, category=("erc1155",), max_pages=50):
@@ -107,9 +188,10 @@ def main() -> int:
                              "token_id": str(int(mm["tokenId"], 16)), "shares": int(mm["value"], 16) / 1e6})
                 n += 1
         print(f"{names.get(s, s[:10])} -> {names.get(r, r[:10])}: {n} legs", flush=True)
-    legs = pd.DataFrame(rows)
-    if legs.empty:
-        raise SystemExit("no transfers")
+    if pairs:
+        legs = pd.DataFrame(rows)
+        if legs.empty:
+            raise SystemExit("no transfers")
 
     def one(h):
         rc = cr.receipt(h)
@@ -153,15 +235,25 @@ def main() -> int:
     legs["phase"] = [("unknown" if c is None or pd.isna(c) else ("post" if t >= c else "pre"))
                      for t, c in zip(legs["transfer_unix"], legs["closed_unix"])]
 
-    # sender avg_price from its own position rows
+    # sender avg_price from its own position rows: all rows of each sender (--pairs), or one query per sender and
+    # condition for the plain legs before close (--scan: the counterparties can be many and large)
     avg: dict[tuple[str, str], float] = {}
-    for s in sorted(legs["sender"].unique()):
-        for st in ("OPEN", "REDEEMABLE", "MERGEABLE", "CLOSED"):
-            got, trunc = data_rows(client, "/v2/positions", {"user": s, "status": st}, 400, "data_positions")
-            if trunc:
-                print(f"warning: positions of {s} ({st}) truncated", flush=True)
-            for p in got:
-                avg[(s, str(p.get("token_id")))] = float(p.get("avg_price") or 0)
+    if pairs:
+        for s in sorted(legs["sender"].unique()):
+            for st in ("OPEN", "REDEEMABLE", "MERGEABLE", "CLOSED"):
+                got, trunc = data_rows(client, "/v2/positions", {"user": s, "status": st}, 400, "data_positions")
+                if trunc:
+                    print(f"warning: positions of {s} ({st}) truncated", flush=True)
+                for p in got:
+                    avg[(s, str(p.get("token_id")))] = float(p.get("avg_price") or 0)
+    else:
+        need = legs[legs["plain"] & (legs["phase"] != "post") & legs["condition_id"].notna()]
+        for s, cid in sorted(set(zip(need["sender"], need["condition_id"]))):
+            for st in ("OPEN", "CLOSED"):
+                got, _ = data_rows(client, "/v2/positions", {"user": s, "condition": cid, "status": st}, 5,
+                                   "data_positions")
+                for p in got:
+                    avg[(s, str(p.get("token_id")))] = float(p.get("avg_price") or 0)
     over: dict[str, float] = {}                 # "token=price" or "sender:token=price" (sender address or name)
     for o in a.avg_override:
         k, v = o.split("=")

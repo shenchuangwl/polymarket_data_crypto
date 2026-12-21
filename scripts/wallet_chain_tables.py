@@ -412,6 +412,86 @@ def carry_tables(d: Path) -> list[str]:
             "section 9).", "", _md(pairs), "", _md(w[[c for c in cols if c in w]]), ""]
 
 
+def carry_scan_tables(d: Path, names: dict[str, str]) -> list[str]:
+    if not (d / "scan_stats.csv").exists():
+        return []
+    st = pd.read_csv(d / "scan_stats.csv")
+    st.insert(0, "name", st["wallet"].map(lambda x: names.get(x, x[:10])))
+    out = ["## Table 22. Tier-A wallets still more than 1% off official: outcome-token transfers outside trades", "",
+           "scripts/wallet_chain_carry.py --scan: every ERC-1155 leg of the CTF / V3 position manager to or from the "
+           "wallet (legs_in / legs_out); legs_with_counterparties = the ones whose counterparty is not a Polymarket "
+           "contract or the zero address; of those, transactions without any Data API activity row of the wallet "
+           "are read from their receipts (plain = no OrderFilled, no split / merge / redeem / convert event).", "",
+           _md(st.drop(columns=["wallet"])), ""]
+    if not (d / "legs.csv").exists() or (d / "legs.csv").stat().st_size < 10:
+        return out + ["No transfers outside trades and settlements.", ""]
+    lg = pd.read_csv(d / "legs.csv")
+    if lg.empty or "plain" not in lg:
+        return out + ["No transfers outside trades and settlements.", ""]
+    cls = (lg.assign(kind=np.where(lg["plain"], "plain", "other"))
+           .groupby(["scanned", "kind"]).agg(txs=("tx_hash", "nunique"), legs=("tx_hash", "size"),
+                                              shares=("shares", "sum")).reset_index())
+    cls["scanned"] = cls["scanned"].map(lambda x: names.get(x, x[:10]))
+    pl = lg[lg["plain"]].copy()
+    pl["cp"] = np.where(pl["sender"] == pl["scanned"], pl["receiver"], pl["sender"])
+    pl["direction"] = np.where(pl["sender"] == pl["scanned"], "out", "in")
+    pairs = (pl.groupby(["scanned", "direction", "cp"])
+             .agg(txs=("tx_hash", "nunique"), tokens=("token_id", "nunique"), shares=("shares", "sum"),
+                  first=("ts", "min"), last=("ts", "max"),
+                  post_close_legs=("phase", lambda x: int((x == "post").sum())),
+                  avg_missing_legs=("avg_source", lambda x: int(((x == "missing")).sum())),
+                  carry_value=("carry_value", "sum"), payout_value=("payout_value", "sum"))
+             .reset_index().sort_values(["scanned", "carry_value"], ascending=[True, False]))
+    pairs["scanned"] = pairs["scanned"].map(lambda x: names.get(x, x[:10]))
+    pairs["first"], pairs["last"] = pairs["first"].astype(str).str[:10], pairs["last"].astype(str).str[:10]
+    w = pd.read_csv(d / "wallets.csv")
+    w = w[w["wallet"].isin(set(lg["scanned"]))]
+    cols = ["name", "carry_in_pre", "carry_out_pre", "payout_in_post", "payout_out_post",
+            "predicted_cash_minus_official", "cash_pnl_official_basis", "official_economic_pnl",
+            "cash_minus_official", "residual"]
+    return out + ["Legs without an activity row, by receipt class:", "", _md(cls), "",
+                  "Plain transfers by counterparty (largest carried cost first; at most 15 per wallet):", "",
+                  _md(pairs.groupby("scanned").head(15)), "",
+                  "Per wallet (same rule and columns as Table 21):", "", _md(w[[c for c in cols if c in w]]), ""]
+
+
+def markets_tables(d: Path) -> list[str]:
+    if not (d / "summary.csv").exists():
+        return []
+    sm = pd.read_csv(d / "summary.csv")
+    sm["cash_minus_official"] = sm["chain_cash_official_basis"] - sm["user_stats_economic_pnl"]
+    cols = ["name", "chain_cash_official_basis", "user_stats_economic_pnl", "cash_minus_official", "chain_minus_ledger",
+            "diff_sum", "diff_missing_in_official", "conditions_missing_in_official", "diff_share_mismatch",
+            "conditions_share_mismatch", "diff_other", "positions_minus_user_stats", "activity_rows", "conditions"]
+    out = ["## Table 23. Where cash and official part, market by market (scripts/wallet_chain_markets.py)", "",
+           "ledger per condition = signed USDC of the wallet's Data API activity rows (trades, splits, merges, "
+           "redemptions, conversions) + the value still held; official per condition = realized + unrealized of its "
+           "/v2/positions rows. cash - official = chain_minus_ledger (activity vs on-chain cash) + diff_sum (ledger "
+           "vs official positions) + positions_minus_user_stats (positions vs /v2/user-stats) + small income and "
+           "snapshot differences. diff_sum is split by cause: missing_in_official = traded markets where no official "
+           "position row has any bought shares; share_mismatch = markets without splits or merges, in events without "
+           "conversions, where a token's official total_size differs from the shares bought in the activity rows; other = the rest "
+           "(conversions move PnL between the markets of one event, so only event or wallet sums are meaningful "
+           "there).", "", _md(sm[[c for c in cols if c in sm]]), ""]
+    rows = []
+    for f in sorted(d.glob("*_conditions.csv")):
+        m = pd.read_csv(f)
+        if "cause" not in m:
+            continue
+        w = f.name.split("_")[0]
+        name = sm.loc[sm["wallet"] == w, "name"]
+        name = name.iloc[0] if len(name) else w[:10]
+        top = m[m["cause"] != "other"].reindex(m[m["cause"] != "other"]["diff"].abs()
+                                                 .sort_values(ascending=False).index).head(4)
+        for _, r in top.iterrows():
+            rows.append({"name": name, "cause": r["cause"], "condition": str(r["condition_id"])[:12],
+                         "title": r.get("title") if isinstance(r.get("title"), str) else "", "ledger": r["ledger"],
+                         "official": r["official"], "diff": r["diff"]})
+    if rows:
+        out += ["Largest markets of the two named causes (at most 4 per wallet):", "", _md(pd.DataFrame(rows)), ""]
+    return out
+
+
 def links_b_tables(d: Path) -> list[str]:
     if not (d / "links.csv").exists():
         return []
@@ -461,6 +541,8 @@ def main() -> int:
     md += settlement_tables(chain / "settlement", tier, infra_addresses(load_config()))
     md += links_b_tables(chain / "links_b")
     md += carry_tables(chain / "carry")
+    md += carry_scan_tables(chain / "carry_scan", {w["wallet"].lower(): (w["name"] or w["wallet"][:10]) for w in wallets})
+    md += markets_tables(chain / "markets")
     Path(a.out).write_text("\n".join(md), encoding="utf-8")
     print(f"written {a.out}")
     return 0

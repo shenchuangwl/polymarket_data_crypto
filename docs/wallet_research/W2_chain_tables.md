@@ -1098,3 +1098,76 @@ Pairs of wallets (scripts/wallet_chain_carry.py): ERC-1155 transfers whose recei
 | relay_chain_from_d69 | 2.321e+06 | 1.832e+06 | 0 | 0 | 4.893e+05 | 3.716e+06 | 3.225e+06 | 4.912e+05 | 1,953 |
 | rwo_group | 2.378e+06 | 2.398e+06 | 8.041e+04 | 6.041e+04 | 20 | 7.529e+05 | 7.346e+05 | 1.825e+04 | 1.823e+04 |
 
+
+## Table 22. Tier-A wallets still more than 1% off official: outcome-token transfers outside trades
+
+scripts/wallet_chain_carry.py --scan: every ERC-1155 leg of the CTF / V3 position manager to or from the wallet (legs_in / legs_out); legs_with_counterparties = the ones whose counterparty is not a Polymarket contract or the zero address; of those, transactions without any Data API activity row of the wallet are read from their receipts (plain = no OrderFilled, no split / merge / redeem / convert event).
+
+| name | legs_in | truncated_in | legs_out | truncated_out | legs_with_counterparties | activity_hashes | activity_truncated | legs_without_activity_row | txs_without_activity_row | counterparties_without_activity_row |
+|---|---|---|---|---|---|---|---|---|---|---|
+| elPolloLoco | 37454 | False | 76101 | False | 3010 | 109820 | False | 13 | 13 | 1 |
+| x6916Cc00AA1c3e75ECf4081DF7c | 242843 | False | 247195 | False | 36192 | 475857 | False | 0 | 0 | 0 |
+| easyclap | 91083 | False | 28687 | False | 4516 | 92549 | False | 0 | 0 | 0 |
+| getbipped | 74769 | False | 28592 | False | 4930 | 81148 | False | 0 | 0 | 0 |
+| easypredict | 128956 | False | 27151 | False | 4124 | 125611 | False | 0 | 0 | 0 |
+
+
+Legs without an activity row, by receipt class:
+
+| scanned | kind | txs | legs | shares |
+|---|---|---|---|---|
+| elPolloLoco | plain | 13 | 13 | 2.659e+04 |
+
+
+Plain transfers by counterparty (largest carried cost first; at most 15 per wallet):
+
+| scanned | direction | cp | txs | tokens | shares | first | last | post_close_legs | avg_missing_legs | carry_value | payout_value |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| elPolloLoco | in | 0xa4a6fcb5df72529d4a16cf091964d1cf50ccdaa2 | 13 | 13 | 2.659e+04 | 2023-07-17 | 2023-07-17 | 3 | 3 | 9,894 | 1,361 |
+
+
+Per wallet (same rule and columns as Table 21):
+
+| name | carry_in_pre | carry_out_pre | payout_in_post | payout_out_post | predicted_cash_minus_official | cash_pnl_official_basis | official_economic_pnl | cash_minus_official | residual |
+|---|---|---|---|---|---|---|---|---|---|
+| elPolloLoco | 9,894 | 0 | 662.3 | 0 | 1.056e+04 | 5.937e+05 | 5.674e+05 | 2.632e+04 | 1.576e+04 |
+
+
+## Table 23. Where cash and official part, market by market (scripts/wallet_chain_markets.py)
+
+ledger per condition = signed USDC of the wallet's Data API activity rows (trades, splits, merges, redemptions, conversions) + the value still held; official per condition = realized + unrealized of its /v2/positions rows. cash - official = chain_minus_ledger (activity vs on-chain cash) + diff_sum (ledger vs official positions) + positions_minus_user_stats (positions vs /v2/user-stats) + small income and snapshot differences. diff_sum is split by cause: missing_in_official = traded markets where no official position row has any bought shares; share_mismatch = markets without splits or merges, in events without conversions, where a token's official total_size differs from the shares bought in the activity rows; other = the rest (conversions move PnL between the markets of one event, so only event or wallet sums are meaningful there).
+
+| name | chain_cash_official_basis | user_stats_economic_pnl | cash_minus_official | chain_minus_ledger | diff_sum | diff_missing_in_official | conditions_missing_in_official | diff_share_mismatch | conditions_share_mismatch | diff_other | positions_minus_user_stats | activity_rows | conditions |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| elPolloLoco | 5.937e+05 | 5.674e+05 | 2.632e+04 | -7,041 | -4,365 | 1.12e+04 | 8 | 1,562 | 7 | -1.713e+04 | 3.773e+04 | 110274 | 4426 |
+| x6916Cc00AA1c3e75ECf4081DF7c | 6.056e+05 | 5.864e+05 | 1.913e+04 | -1,024 | 2.052e+04 | 1,137 | 4 | 1.839e+04 | 16 | 992.5 | -365.5 | 483775 | 3579 |
+| easyclap | 8.77e+05 | 8.652e+05 | 1.183e+04 | -445.1 | 1.303e+04 | 1.014e+04 | 2 | -28.75 | 49 | 2,919 | -752.4 | 97415 | 4023 |
+| getbipped | 4.388e+05 | 4.449e+05 | -6,168 | 839 | -6,538 | -3,993 | 6 | 1,489 | 33 | -4,034 | -469.4 | 84864 | 3024 |
+| easypredict | 5.018e+05 | 4.961e+05 | 5,723 | -3,618 | 9,408 | 9,428 | 1 | -0.3859 | 26 | -19.69 | -67.66 | 130785 | 3557 |
+
+
+Largest markets of the two named causes (at most 4 per wallet):
+
+| name | cause | condition | title | ledger | official | diff |
+|---|---|---|---|---|---|---|
+| getbipped | missing_in_official | 0x6471a549a2 | Will Ethereum dip to $1,900 on August 9? | -2,128 | 0 | -2,128 |
+| getbipped | missing_in_official | 0x0cb56c72eb | Will Ethereum reach $1,950 on August 9? | -2,045 | 0 | -2,045 |
+| getbipped | share_mismatch | 0xfeed925252 | Will Ethereum reach $2,550 on August 24? | 1,443 | 0.9424 | 1,442 |
+| getbipped | missing_in_official | 0xb4b32f0ded |  | 90.83 | 0 | 90.83 |
+| easypredict | missing_in_official | 0xfa732327ce |  | 9,428 | 0 | 9,428 |
+| easypredict | share_mismatch | 0x0047decf5a | Will the price of Bitcoin be above $68,000 on April 14? | -522.6 | -522.5 | -0.09502 |
+| easypredict | share_mismatch | 0x9284331090 | Will the price of Bitcoin be above $62,000 on April 12? | -500.5 | -500.4 | -0.04489 |
+| easypredict | share_mismatch | 0xf82265e310 | Will the price of Bitcoin be above $72,000 on April 27? | -667.5 | -667.5 | -0.03116 |
+| x6916Cc00AA1c3e75ECf4081DF7c | share_mismatch | 0x024b68f77b | Will Bitcoin dip to $45,000 by December 31, 2026? | 7,670 | -7,326 | 1.5e+04 |
+| x6916Cc00AA1c3e75ECf4081DF7c | share_mismatch | 0xce3c54c3e7 | Will Bitcoin dip to $50,000 by December 31, 2026? | 8,626 | 5,903 | 2,723 |
+| x6916Cc00AA1c3e75ECf4081DF7c | share_mismatch | 0xacec7e5b90 | Will Bitcoin reach $95,000 by December 31, 2026? | -2,870 | -3,789 | 919.1 |
+| x6916Cc00AA1c3e75ECf4081DF7c | missing_in_official | 0x806963fb1a |  | 652.1 | 0 | 652.1 |
+| easyclap | missing_in_official | 0x9ee56eae70 |  | 1.014e+04 | 0 | 1.014e+04 |
+| easyclap | share_mismatch | 0x3181deec03 | Will the price of Bitcoin be above $68,000 on August 14? | -14.08 | -0.2672 | -13.82 |
+| easyclap | share_mismatch | 0xf62bacfb85 | Will the price of Bitcoin be above $68,000 on August 16? | -26.68 | -15.51 | -11.17 |
+| easyclap | missing_in_official | 0x0995cf935a | Will the price of Bitcoin be above $68,000 on August 15? | -3.407 | 0 | -3.407 |
+| elPolloLoco | missing_in_official | 0x397395ad3f | Will Kane sign for Real Madrid? | 200 | -4,331 | 4,531 |
+| elPolloLoco | missing_in_official | 0x41190eb933 | [Single Market] Will Donald J. Trump win the U.S. 2024 Republican presidential nomination? | 2,555 | -1,877 | 4,432 |
+| elPolloLoco | share_mismatch | 0xcc2d381f3b | LoL: Oh My God vs Ultra Prime - Game 2 Winner | 2,588 | 1,162 | 1,426 |
+| elPolloLoco | missing_in_official | 0x510346acfc | Will Mbappé leave PSG? | 759.6 | 15.7 | 743.9 |
+
