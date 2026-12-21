@@ -217,3 +217,11 @@ Daily loss stops on 12-20 (each stop is per variant, UTC day, settled PnL by rou
   (-3.98 cents/share, t -1.14). Its +23.79 at 06:37 came from the first 12 rounds, all won.
   In the same hours r2_taker_5m had 53 settled rounds, 40 won, 13 lost, -18.13 (it stopped earlier, at 07:37).
 - One day is too little to judge skip60; the comparison stays as planned, same days from 2026-12-21 00:00 UTC.
+
+## 2026-12-21 18:37 UTC: scheduled check
+
+- Findings: none. All three loops running.
+- Large intraday swing (simulation): r2_taker_5m was +146.2 USDC for 12-21 at the 12:37 check and -48.88 at 18:37; r2_taker_5m_skip60 went from +102.8 to -50.61 and reached the daily loss stop (R4). Settled PnL by UTC hour shows the losses in 13:00-17:59 for both (favourite win rate 0.55-0.67 in 16:00-17:59 against about 0.8-0.9 earlier). skip60's chunk had 0 reconnects, so this is the market, not the connection.
+- r2_taker_5m's chunk from 12:41 logged 58 websocket reconnects (42 and 17 in its two previous chunks; the other loops 0 to 7). Orders and fills continued (239 / 241). Watch at the next checks.
+- r2_maker_5m has been on the daily loss stop since about 07:00 (-59.17 for 12-21).
+- Totals: maker 732 rounds -255.48 (-3.68 c/share, t -2.02); taker 1,550 rounds -178.49 (-1.15, t -0.98); skip60 931 rounds -107.51 (-1.15, t -0.73).
