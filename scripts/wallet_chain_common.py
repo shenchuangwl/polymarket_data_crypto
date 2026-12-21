@@ -54,6 +54,10 @@ def data_rows(client, path: str, params: dict, max_pages: int, rate_group: str) 
     """All rows of a cursor-paginated Data API v2 list, newest first, up to max_pages pages of 1000.
     Returns (rows, truncated)."""
     rows, cursor = [], None
+    if path == "/v2/activity" and "start" not in params:
+        # measured 2026-12-21: without `start` (or with start=0) the endpoint silently leaves out rows older than
+        # about 2023-12-23; start=1 returns them (completion: 509 vs 513 REWARD rows, 4,223 vs 4,250 REDEEM rows)
+        params = {**params, "start": 1}
     for _ in range(max_pages):
         p = dict(params, limit=1000)
         if cursor:

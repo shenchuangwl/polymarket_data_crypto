@@ -252,6 +252,19 @@ def token_transfers(cr, wallet: str, infra: dict, max_pages: int, receipts_per_p
     return g.rename(columns={"trade": "shares_in_trade_receipts", "transfer": "shares_in_transfer_receipts"})
 
 
+def merge_out(path: Path, df: pd.DataFrame, done: list[str] | None = None) -> None:
+    """Write df, keeping the rows of wallets that are not in this run (wallets in `done`, or in df, are replaced)."""
+    redo = set(done or []) | set(df["wallet"] if "wallet" in df else [])
+    if path.exists():
+        old = pd.read_parquet(path) if path.suffix == ".parquet" else pd.read_csv(path)
+        if "wallet" in old:
+            df = pd.concat([old[~old["wallet"].isin(redo)], df], ignore_index=True)
+    if path.suffix == ".parquet":
+        df.to_parquet(path, index=False)
+    else:
+        df.to_csv(path, index=False)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--wallets", nargs="*", default=None, help="addresses or names from the wallets CSV (cached)")
@@ -391,17 +404,14 @@ def main() -> int:
             print("   cash PnL:", {k: round(v) if isinstance(v, float) else v for k, v in pnl_rows[-1].items()
                                    if k not in ("wallet", "name")}, flush=True)
 
-    pd.DataFrame(summ).to_csv(out / "settlement_summary.csv", index=False)
+    # each output keeps the rows of wallets not in this run (a partial rerun replaces only its own wallets)
+    merge_out(out / "settlement_summary.csv", pd.DataFrame(summ))
     if tx_rows:
-        pd.concat(tx_rows, ignore_index=True).to_parquet(out / "settlement_txs.parquet", index=False)
-    pd.DataFrame(unmatched_rows).to_csv(out / "settlement_unmatched.csv", index=False)
+        merge_out(out / "settlement_txs.parquet", pd.concat(tx_rows, ignore_index=True))
+    merge_out(out / "settlement_unmatched.csv", pd.DataFrame(unmatched_rows),
+              done=[w for w, _ in jobs])
     if pnl_rows:
-        prev = out / "cash_pnl.csv"
-        df = pd.DataFrame(pnl_rows)
-        if prev.exists():
-            old = pd.read_csv(prev)
-            df = pd.concat([old[~old["wallet"].isin(df["wallet"])], df], ignore_index=True)
-        df.to_csv(prev, index=False)
+        merge_out(out / "cash_pnl.csv", pd.DataFrame(pnl_rows))
     print(f"written {out}/settlement_summary.csv, settlement_txs.parquet, settlement_unmatched.csv"
           + (", cash_pnl.csv" if pnl_rows else ""), flush=True)
     return 0

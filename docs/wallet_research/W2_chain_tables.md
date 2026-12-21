@@ -559,16 +559,50 @@ distinct_cps = distinct non-Polymarket counterparties in the address's own first
 
 | cp | code | entities | directions | transfer_usd | transfers_read | distinct_cps | max_recipients_per_tx | verdict |
 |---|---|---|---|---|---|---|---|---|
+| 0xeee92f1cc6d6e0ad0b4ffda20b01cf3678e27ecb | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 14 | in,out | 0 | 2,000 | 3 | 1 | private (evidence) |
+| 0xdb5ad26b68d77ae966d29e7180147272ab7a3965 | gnosis_safe_proxy | 13 | in,out | 0 | 2,000 | 6 | 1 | private (evidence) |
+| 0xee6712ea09d6a9c86793bb6dde10ea59040e67a6 | eoa_7702 | 13 | in,out | 0 | 2,000 | 2 | 1 | private (evidence) |
+| 0xe9076a87c5ed90ef16e6fe6529c943baeca0cff6 | gnosis_safe_proxy | 11 | in,out | 0 | 2,000 | 3 | 1 | private (evidence) |
+| 0xa42f127d7e8df9f16881ffcc9ed0bc0326875f5a | gnosis_safe_proxy | 11 | in,out | 0 | 2,000 | 3 | 1 | private (evidence) |
+| 0x38e598961dd0456a7fb2e758bd433d3e59fb8a4a | gnosis_safe_proxy | 10 | in,out | 0 | 2,000 | 1 | 1 | private (evidence) |
+| 0xf705fa045201391d9632b7f3cde06a5e24453ca7 | eoa | 8 | in,out | 0 | 2,000 | 6 | 1 | private (evidence) |
+| 0xf70eb753810c0ccea22a6948ebc3a541f04981df | gnosis_safe_proxy | 8 | in,out | 0 | 2,000 | 36 | 1 | private (evidence) |
 | 0x4851a13a61c99688c68191e8e8a8755ea5b81e94 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 7 | in,out | 1.858e+06 | 4,000 | 27 | 1 | private (evidence) |
+| 0x726fd4fd2d3f3a48fcbd54d1cecdd933d207d8e7 | gnosis_safe_proxy | 7 | in,out | 0 | 2,000 | 3 | 1 | private (evidence) |
+| 0x137f248e19e679fd90ddbf041f01249f91f26689 | gnosis_safe_proxy | 7 | in,out | 0 | 2,000 | 6 | 1 | private (evidence) |
+| 0xe734e7bf7cfb9e464681f71822f6c2f6be514f0c | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 6 | in,out | 0 | 2,000 | 4 | 1 | private (evidence) |
 | 0x06dc51826bc524d9a83770e7de9dd7e005b04524 | gnosis_safe_proxy | 5 | in,out | 1e+06 | 2,000 | 8 | 1 | private (evidence) |
+| 0x8888a4f8c8d3834482d77405530d7f5428a40b39 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 5 | in,out | 0 | 2,000 | 1 | 1 | private (evidence) |
+| 0xad5353afe30c2da57709e2704ef3ccdcf67eef24 | gnosis_safe_proxy | 5 | in,out | 0 | 2,000 | 3 | 1 | private (evidence) |
+| 0x4ee29e4e7d4c380babeae5e22e5c02400c2246e1 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 5 | in,out | 0 | 2,000 | 2 | 1 | private (evidence) |
 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | eoa_7702 | 4 | out | 3.5e+05 | 24 | 8 | 1 | private (evidence) |
 | 0xc2244117af4f1632c41c97b0615134a527ab724d | eoa_7702 | 4 | out | 8e+04 | 20 | 6 | 1 | private (evidence) |
+| 0x5a218c7ad04135830a45c41aaed7294df7809318 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 4 | in,out | 0 | 2,000 | 6 | 1 | private (evidence) |
+| 0xc684828f6b03487759ced2ebdd975f91f3532228 | gnosis_safe_proxy | 4 | in,out | 0 | 2,000 | 3 | 1 | private (evidence) |
+| 0x646404ea0d3bd89a4c96af6f155a20b2545186bc | erc1967_beacon_proxy | 4 | in,out | 0 | 2,000 | 14 | 2 | private (evidence) |
+| 0x6e2c3937e6dd094a3a9f814ecbdc289d3fd5b7f8 | gnosis_safe_proxy | 4 | in,out | 0 | 2,000 | 3 | 1 | private (evidence) |
+| 0x21c52a310ce110d58270e2d5a9676c217a5e3533 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 4 | in,out | 0 | 2,000 | 4 | 1 | private (evidence) |
+| 0x9d699c315b662a161e763a3c4c954408a048ab3a | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 4 | in,out | 0 | 2,000 | 16 | 1 | private (evidence) |
+| 0x6db983ff1cbc85249e64e6ccd101aaa613ba4ab5 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 4 | in,out | 0 | 2,000 | 4 | 1 | private (evidence) |
+| 0x5ab39ab2e6cc1c214d8cf274962d81c6136143ab | gnosis_safe_proxy | 4 | in,out | 0 | 2,000 | 4 | 1 | private (evidence) |
+| 0x277e6718cdf00f4f887d17589895ae031a337d32 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 4 | in,out | 0 | 2,000 | 40 | 1 | private (evidence) |
 | 0x21504551452f4c4b67a1fbee6ba743a611cdba16 | gnosis_safe_proxy | 3 | in,out | 4.854e+05 | 4,000 | 3 | 1 | private (evidence) |
 | 0x2eb5714ff6f20f5f9f7662c556dbef5e1c9bf4d4 | gnosis_safe_proxy | 3 | in,out | 3.65e+05 | 4,000 | 7 | 1 | private (evidence) |
 | 0x6af52598ec28938870dcda398c0f7e05441a42ce | gnosis_safe_proxy | 3 | in,out | 6.351e+05 | 4,000 | 5 | 1 | private (evidence) |
 | 0x965d0b754328692a1ceae77ca9219347dc353a0a | gnosis_safe_proxy | 3 | in,out | 6e+05 | 4,000 | 8 | 1 | private (evidence) |
 | 0xdb32d3d83ec2638be539f768e31a3cc89250b646 | gnosis_safe_proxy | 3 | in,out | 5.788e+05 | 4,000 | 5 | 1 | private (evidence) |
 | 0xe62d0223966f7cee8cc77065150a2db417bcc34d | gnosis_safe_proxy | 3 | in,out | 9e+05 | 4,000 | 7 | 1 | private (evidence) |
+| 0x0fe40e887acbd0022f89d996acce26ab428501b7 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 3 | in | 0 | 2,000 | 3 | 1 | private (evidence) |
+| 0x9bbf8abf929eddbb4da10535cf4c02db33f4c59f | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 3 | in,out | 0 | 2,000 | 4 | 1 | private (evidence) |
+| 0xc2dbb83dd39f9d604dbc5eee1f541baaee996865 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 3 | in,out | 0 | 2,000 | 26 | 1 | private (evidence) |
+| 0x8e15f0f862a8fd540373092e37626a5a2254b101 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 3 | in | 0 | 2,000 | 1 | 1 | private (evidence) |
+| 0x6398fadc8eca1e43a881977b9d78008bda3b9150 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 3 | in,out | 0 | 251 | 14 | 3 | private (evidence) |
+| 0x43cb4ae1f4ddc9e671486c79c9f40a6fd98b84df | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 3 | in | 0 | 2,000 | 7 | 1 | private (evidence) |
+| 0x9edeafe62a196437440a97842b2e36d366c68bb4 | gnosis_safe_proxy | 3 | in | 0 | 2,000 | 3 | 1 | private (evidence) |
+| 0x2858dff9853b7d063d3754909dcd35a92958119d | gnosis_safe_proxy | 3 | in,out | 0 | 2,000 | 2 | 1 | private (evidence) |
+| 0xdb02411775c7e9f3b9ba7a7aa562e932d42e0f88 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 3 | in | 0 | 2,000 | 1 | 1 | private (evidence) |
+| 0x852eaa709e9e502489b3c3f6c967493342a9ca77 | gnosis_safe_proxy | 3 | in,out | 0 | 2,000 | 2 | 1 | private (evidence) |
+| 0xea00eecbf6ec07a75efc84767ab16bb666e867cd | erc1967_beacon_proxy | 3 | in,out | 0 | 330 | 15 | 3 | private (evidence) |
 | 0x2ebb8893c4f9eb68f4a634b9146e76d99f4925b9 | eoa_7702 | 2 | out | 2.806e+04 | 8 | 4 | 1 | private (evidence) |
 | 0x35385f3ef6c95f83fc18aae11462d3726950eac8 | gnosis_safe_proxy | 2 | in,out | 6.737e+05 | 4,000 | 8 | 1 | private (evidence) |
 | 0x51729bf1b339d1c55216a01b087684e4e565ac35 | gnosis_safe_proxy | 2 | in,out | 3.291e+05 | 4,000 | 7 | 1 | private (evidence) |
@@ -576,6 +610,40 @@ distinct_cps = distinct non-Polymarket counterparties in the address's own first
 | 0x6f06f9436fbc17cdd396e5943a14865065c5515a | gnosis_safe_proxy | 2 | in,out | 5.5e+05 | 4,000 | 4 | 1 | private (evidence) |
 | 0x80e9d5d164d0917299c9efb18a739338c6cd7967 | gnosis_safe_proxy | 2 | in,out | 1.226e+05 | 4,000 | 5 | 1 | private (evidence) |
 | 0xa1637e689a20a163ff07daab425c610c5ea44dd3 | gnosis_safe_proxy | 2 | in | 1.2e+05 | 4,000 | 4 | 1 | private (evidence) |
+| 0x7b77b8fad4e1aa7fcbbcf28e77dc0545ec9241f0 |  | 2 | in | 0 | 245 | 13 | 2 | private (evidence) |
+| 0x5371f1b6954e31c502064614649cea3568cb76eb | gnosis_safe_proxy | 2 | in | 0 | 2,000 | 39 | 8 | private (evidence) |
+| 0x4df332e27f9ee3224f52ce30e3ce15c1075e788f | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 2 | in | 0 | 2,000 | 7 | 2 | private (evidence) |
+| 0x822b3b07c36fc9d0e123909f5b8fc0949b7ddeca | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 2 | in | 0 | 827 | 16 | 4 | private (evidence) |
+| 0x724db3c436dcc7b26fbe1ae0c0d6af538b588dea | gnosis_safe_proxy | 2 | in | 0 | 2,000 | 2 | 1 | private (evidence) |
+| 0x4163e5c6a487e4ee99c7cc81a5caebd5a115521c | erc1967_beacon_proxy | 2 | in | 0 | 2,000 | 22 | 2 | private (evidence) |
+| 0x0f3433d8b7596000bf1046aa822308d93cf67684 | eoa | 2 | in | 0 | 2,000 | 10 | 1 | private (evidence) |
+| 0x38e59b36aae31b164200d0cad7c3fe5e0ee795e7 | gnosis_safe_proxy | 2 | in | 0 | 2,000 | 5 | 1 | private (evidence) |
+| 0x09e7c8104d1795688b7fbf0056a05e6835fef753 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 2 | in | 0 | 2,000 | 18 | 1 | private (evidence) |
+| 0xc0bff7089f8536447e3d963fcbaa2d07e3e12032 | gnosis_safe_proxy | 2 | in | 0 | 2,000 | 7 | 1 | private (evidence) |
+| 0x78048aa26ac1967566b8ed11910b529e5f2d7025 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 2 | in | 0 | 2,000 | 15 | 1 | private (evidence) |
+| 0x530e6c4f8250a4247173efb981d46d3081d1cc11 | gnosis_safe_proxy | 2 | in | 0 | 1,558 | 27 | 3 | private (evidence) |
+| 0x27abdfc9393c72a6330a3be987da4b46c726e521 |  | 2 | in | 0 | 2,000 | 1 | 1 | private (evidence) |
+| 0x8b4bca1d794779e66e023d44391b2a86c5ab541b | gnosis_safe_proxy | 2 | in,out | 0 | 2,000 | 5 | 1 | private (evidence) |
+| 0xebf0a333fcc4648aacc7826f7183fd4360dbe275 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 2 | in,out | 0 | 2,000 | 12 | 1 | private (evidence) |
+| 0x6765c1c000e3b99c7fffea752c561cb868f1fa0d | gnosis_safe_proxy | 2 | in,out | 0 | 2,000 | 18 | 1 | private (evidence) |
+| 0x92318178c4b81150570b7f780183048631d82212 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 2 | in | 0 | 2,000 | 23 | 4 | private (evidence) |
+| 0x6fd089a1556cdda1ad5efef08f997a03c7c0a85b | erc1967_proxy | 2 | in | 0 | 2,000 | 28 | 3 | private (evidence) |
+| 0x7789957157a13aa3610e26d61ef8f99317b7a280 | gnosis_safe_proxy | 2 | in,out | 0 | 2,000 | 12 | 1 | private (evidence) |
+| 0x0dd60a6ddeea6f93659789cac7af6a9d12835f62 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 2 | in,out | 0 | 2,000 | 3 | 1 | private (evidence) |
+| 0x7887be9981eb6cf2faab6f72c289aea95d202cf0 | gnosis_safe_proxy | 2 | in,out | 0 | 2,000 | 3 | 1 | private (evidence) |
+| 0x576315d31495f237c216fb1973794838e6111c22 | gnosis_safe_proxy | 2 | in,out | 0 | 2,000 | 6 | 1 | private (evidence) |
+| 0x9a40c1bf8bc7db65974e887bc660fbd586461413 |  | 2 | in | 0 | 498 | 19 | 3 | private (evidence) |
+| 0xcfff4295288ee29f75a38a7028611b7c1e93673d | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 2 | in,out | 0 | 2,000 | 14 | 1 | private (evidence) |
+| 0x78ad7d125af77988506cc60567bd62aab2b463c7 |  | 2 | in | 0 | 663 | 40 | 3 | private (evidence) |
+| 0x5b6331e7ff0831a3fe2ed12004747db1a9c911a4 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 2 | in | 0 | 2,000 | 2 | 1 | private (evidence) |
+| 0xeb54562f0132336a725d1303f6110136161dd452 |  | 2 | in | 0 | 2,000 | 3 | 1 | private (evidence) |
+| 0x84bbac69eb8b6bdbaa3c9a63c0142d47737f1477 |  | 2 | in,out | 0 | 2,000 | 6 | 1 | private (evidence) |
+| 0x919602ca59ece97229441b0c5674f5c1a265c311 |  | 2 | in | 0 | 1,704 | 11 | 1 | private (evidence) |
+| 0xcf4c628fac9efdd503e93ecd5d528602f4a221ba |  | 2 | in | 0 | 2,000 | 1 | 1 | private (evidence) |
+| 0x032ac7ef66e300c12f42a9efa5a4487d1da41cf8 |  | 2 | in | 0 | 2,000 | 4 | 1 | private (evidence) |
+| 0x9e98bffe91eb110ee744939cc207ba31c920dade |  | 2 | in | 0 | 2,000 | 3 | 1 | private (evidence) |
+| 0x2b7fcb1be706d3fb4b254ac70d52b0368c961cb6 |  | 2 | in | 0 | 2,000 | 3 | 1 | private (evidence) |
+| 0x58c82d3f75c03101c304d1e5bb7fcb31a438e4ed |  | 2 | in | 0 | 2,000 | 21 | 2 | private (evidence) |
 | 0x4cd00e387622c35bddb9b4c962c136462338bc31 | contract | 23 | out | 1.153e+07 | 4,000 | 919 | 1 | public (not evidence) |
 | 0xf70da97812cb96acdf810712aa562db8dfa3dbef | eoa | 23 | in,out | 3.664e+06 | 4,000 | 857 | 1 | public (not evidence) |
 | 0xc288480574783bd7615170660d71753378159c47 | eoa_7702 | 20 | in | 1.398e+04 | 2,146 | 888 | 200 | public (not evidence) |
@@ -588,15 +656,45 @@ distinct_cps = distinct non-Polymarket counterparties in the address's own first
 | 0xd152f549545093347a162dce210e7293f1452150 | contract | 15 | in | 1.188e+05 | 4,000 | 2,759 | 500 | public (not evidence) |
 | 0xdd8db71ce3be8d71ff148b2163d64da181a29e8b | contract | 14 | in,out | 867.1 | 2,000 | 1,427 | 200 | public (not evidence) |
 | 0x1929347e025d4f5f8d6b2bd2261e2f4efcacd215 | contract | 9 | in | 1.535e+06 | 4,000 | 1,968 | 1 | public (not evidence) |
+| 0x9e3ed7b661a903fc97afcf49e0f014ebe869f882 | erc1967_beacon_proxy | 9 | in,out | 0 | 2,000 | 62 | 3 | public (not evidence) |
 | 0x9e557645fedfae4d3bce8a16bc33f240ad4aa86c | eoa | 8 | in,out | 1.609e+06 | 403 | 89 | 1 | public (not evidence) |
 | 0x2c2795ea295d5eb51f9121b728ed2ea4e936a709 | eoa | 8 | in | 2,947 | 1,037 | 1,003 | 400 | public (not evidence) |
+| 0xc536633ff12ee52e280b2af2594031060c5aaf41 | eoa_7702 | 7 | in | 117.5 | 1,037 | 568 | 200 | public (not evidence) |
+| 0x45e1535c178dcafb136aec8b7058f2129b695934 | erc1967_proxy | 6 | in,out | 0 | 2,000 | 47 | 2 | public (not evidence) |
+| 0xd04e0676ea998bb7d5ef405960edd9b273cb41b8 | erc1967_beacon_proxy | 4 | in,out | 0 | 2,000 | 369 | 4 | public (not evidence) |
 | 0x0af037c59ede5b3b2a6625f23923057d8296d425 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 3 | in,out | 7.508e+05 | 2,821 | 213 | 3 | public (not evidence) |
 | 0xee7ae85f2fe2239e27d9c1e23fffe168d63b4055 | erc1967_proxy | 3 | in | 3.35e+05 | 4,000 | 3,305 | 6 | public (not evidence) |
+| 0xdfa633fc711f49b6ede7d86a23a5322d1822779a | erc1967_beacon_proxy | 3 | in,out | 0 | 2,000 | 48 | 3 | public (not evidence) |
+| 0xab155a20ff29debee4128e9dd1ea6ab8541c46e5 | erc1967_proxy | 3 | in,out | 0 | 2,000 | 80 | 4 | public (not evidence) |
+| 0x55e2436d747835c7e40b0c6cf92f632bf1215fc9 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 3 | in,out | 0 | 2,000 | 43 | 2 | public (not evidence) |
 | 0x1510565e93c9729410b6e41088e014e312fd8829 | eoa | 2 | in | 1.677e+04 | 2,094 | 734 | 400 | public (not evidence) |
 | 0x760dce7ea6e8ba224bffbeb8a7ff4dd1ef122bff | eoa | 2 | in | 9.5e+04 | 4,000 | 2,960 | 1 | public (not evidence) |
 | 0x8a80356b6304a08c24da30b0cf0d85b6907824ee | eoa | 2 | in | 8,902 | 2,008 | 1,883 | 400 | public (not evidence) |
 | 0xe7804c37c13166ff0b37f5ae0bb07a3aebb6e245 | eoa | 2 | in | 6.1e+04 | 4,000 | 2,984 | 1 | public (not evidence) |
 | 0xcb39c5b0db9c5b6bd1d9273dccc2f98f532a8bc6 |  | 2 | in | 0 | 2,000 | 1,595 | 1 | public (not evidence) |
+| 0x4f315c1f2fcfbcbccc31fa28ae086babf309efa3 | gnosis_safe_proxy | 2 | in | 0 | 1,949 | 51 | 9 | public (not evidence) |
+| 0x5dadc4c1e319ea265305203c730cf420cbf306fe | erc1967_beacon_proxy | 2 | in | 0 | 2,000 | 74 | 9 | public (not evidence) |
+| 0x94a3db2f861b01c027871b08399e1ccecfc847f6 | contract | 2 | in | 761.1 | 1,058 | 355 | 1 | public (not evidence) |
+| 0xbd2b2070fc9c7e4fe5f0ed772ff7b7aa69d11a1b | erc1967_beacon_proxy | 2 | in | 0 | 2,000 | 59 | 3 | public (not evidence) |
+| 0xe9c7cffc78c45bc98862180d032028c09f94147a | gnosis_safe_proxy | 2 | in,out | 0 | 2,000 | 33 | 11 | public (not evidence) |
+| 0xea79e388b22b28d29996547323270f716bd3e4b5 | gnosis_safe_proxy | 2 | in,out | 0 | 1,610 | 113 | 10 | public (not evidence) |
+| 0x03805a13a0b3e058f55f6c6af95389d4f431073d | erc1967_proxy | 2 | in | 0 | 2,000 | 56 | 3 | public (not evidence) |
+| 0xa3c7578db2f51c3e2e69fc81c04feb36d7e7af62 | erc1967_beacon_proxy | 2 | in,out | 0 | 2,000 | 155 | 4 | public (not evidence) |
+| 0x37a1b6cb61b969e9bd9783f707e8ff7646366691 | erc1967_proxy | 2 | in | 0 | 2,000 | 65 | 3 | public (not evidence) |
+| 0xdca4af75705dbb50f62437045aff9921947917d2 | erc1967_proxy | 2 | in,out | 1,981 | 2,000 | 742 | 1 | public (not evidence) |
+| 0xba15e539cdc8d602509ba4ecaff6e34a5b9f7579 | erc1967_proxy | 2 | in | 0 | 1,953 | 108 | 3 | public (not evidence) |
+| 0xbb8e35c58195397ee29beee3f2bd3bb326e82bee | erc1967_beacon_proxy | 2 | in | 0 | 1,659 | 80 | 4 | public (not evidence) |
+| 0x7bdb026abc9f8104d23103b5dd95f8a8b33f8d1d |  | 2 | in | 0 | 903 | 77 | 4 | public (not evidence) |
+| 0x39640ee4772686bd0ca1c53d94f37a8442c214f0 |  | 2 | in | 0 | 939 | 92 | 4 | public (not evidence) |
+| 0xb1dff3b49bb92d24571ea09939634ba1301f8155 | gnosis_safe_proxy | 2 | in | 0 | 1,620 | 124 | 3 | public (not evidence) |
+| 0x3923dc0ee95ef241047f6fb5b75d7a08d90f6833 |  | 2 | in | 0 | 1,894 | 52 | 3 | public (not evidence) |
+| 0xea979836e7bbcbed6c7734d2fab198198a3ca471 |  | 2 | in | 0 | 1,919 | 49 | 2 | public (not evidence) |
+| 0x2e5b8865282aafd75211eec7b277bb8804b1d992 | erc1967_proxy | 2 | in | 0 | 2,000 | 52 | 3 | public (not evidence) |
+| 0x01a4d27820052bd63cc8303e3a7ac2137c9a076e |  | 2 | in | 0 | 2,000 | 127 | 3 | public (not evidence) |
+| 0x4f7ca44cdcc387e90810f6c7e35ad675f3945235 |  | 2 | in | 0 | 1,421 | 80 | 3 | public (not evidence) |
+| 0xc28908d7b87d8bdd7e53afe4a64016a06dda04f1 |  | 2 | in | 0 | 2,000 | 175 | 2 | public (not evidence) |
+| 0xdfa4f0f95d4a04f2311ccc1ea6fbfdd0acc460d6 |  | 2 | in | 0 | 1,353 | 52 | 2 | public (not evidence) |
+| 0xe1ba8c37188622922198949a3efbadcd2b9fc53e |  | 2 | in | 0 | 1,438 | 61 | 3 | public (not evidence) |
 
 
 ## Table 15. Addresses quoted in the report: kind, owner and collateral transfers (archived lookups)
@@ -690,27 +788,25 @@ Settlement flow = a collateral transfer between the wallet and CTF, the NegRiskA
 
 | name | mode | settlement_txs_chain | matched_txs | chain_only_txs | api_only_txs | api_only_zero_txs | type_check | matched_amount_diff_usd | api_split_usd | api_merge_usd | api_redeem_usd | api_conversion_usd | chain_only_split_usd | chain_only_merge_usd | chain_only_redeem_usd | chain_only_convert_usd |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| justdance | cache | 30810 | 30756 | 54 | 1 | 3665 | 40/40 | 7.622e-10 | 0 | 4.158e+07 | 2.416e+07 | 7,471 | 0 | 0 | 0 | 0 |
-| Tokor | cache | 5490 | 5468 | 22 | 0 | 227 | 40/40 | 2.956e-12 | 0 | 3.833e+06 | 4.677e+06 | 0 | 0 | 0 | 0 | 0 |
-| coinman2 | cache | 12392 | 12363 | 29 | 2 | 329 | 40/40 | 6.764e-10 | 0 | 2.499e+07 | 1.688e+07 | 9.694e+04 | 0 | 0 | 0 | 0 |
+| justdance | cache | 30812 | 30758 | 54 | 0 | 3665 | 40/40 | 7.622e-10 | 0 | 4.158e+07 | 2.416e+07 | 7,471 | 0 | 0 | 0 | 0 |
+| Tokor | cache | 5493 | 5471 | 22 | 0 | 227 | 40/40 | 2.956e-12 | 0 | 3.834e+06 | 4.678e+06 | 0 | 0 | 0 | 0 | 0 |
+| coinman2 | cache | 12406 | 12377 | 29 | 0 | 329 | 40/40 | 6.764e-10 | 0 | 2.499e+07 | 1.688e+07 | 9.694e+04 | 0 | 0 | 0 | 0 |
 | 0xa95bfdb | cache | 946 | 946 | 0 | 0 | 46 | 40/40 | 4.985e-10 | 0 | 2.275e+07 | 4.167e+06 | 0 | 0 | 0 | 0 | 0 |
 | 0x75973c66 | cache | 37 | 22 | 15 | 0 | 0 | 22/22 | 0 | 0 | 5.044e+04 | 1.316e+06 | 0 | 0 | 0 | 0 | 0 |
 | stonksgoup | cache | 904 | 904 | 0 | 0 | 40 | 40/40 | 2.088e-10 | 0 | 6.887e+06 | 6.011e+06 | 7,000 | 0 | 0 | 0 | 0 |
 | 0x6e1d5040 | cache | 1722 | 1718 | 4 | 0 | 0 | 40/40 | 5.589e-10 | 0 | 2.276e+07 | 1.246e+07 | 0 | 0 | 0 | 0 | 0 |
 | Circus-995 | cache | 7154 | 7154 | 0 | 0 | 16 | 40/40 | 1.526e-10 | 0 | 1.409e+07 | 1.809e+06 | 0 | 0 | 0 | 0 | 0 |
-| easyclap | cache | 10890 | 10868 | 22 | 0 | 420 | 40/40 | 2.909e-10 | 0 | 8.19e+06 | 1.173e+07 | 0 | 0 | 0 | 0 | 0 |
+| easyclap | cache | 10896 | 10874 | 22 | 0 | 420 | 40/40 | 2.909e-10 | 0 | 8.19e+06 | 1.173e+07 | 0 | 0 | 0 | 0 | 0 |
 | 0xde17f714 | cache | 433 | 433 | 0 | 0 | 0 | 40/40 | 2.967e-10 | 0 | 1.668e+07 | 7.591e+06 | 0 | 0 | 0 | 0 | 0 |
-| HaileyWelch | cache | 4500 | 4489 | 11 | 2 | 181 | 40/40 | 4.323e-10 | 0 | 1.374e+07 | 1.534e+07 | 0 | 0 | 0 | 0 | 0 |
-| kingofcoinflips | cache | 13769 | 13748 | 21 | 2 | 367 | 40/40 | 4.522e-10 | 0 | 1.275e+07 | 1.732e+07 | 0 | 0 | 0 | 0 | 0 |
-| elPolloLoco | cache | 1043 | 961 | 82 | 0 | 64 | 40/40 | 0 | 0 | 1.304e+05 | 3.826e+06 | 1.757e+05 | 0 | 3,105 | 2.562e+04 | 0 |
+| HaileyWelch | cache | 4503 | 4492 | 11 | 0 | 181 | 40/40 | 4.323e-10 | 0 | 1.374e+07 | 1.534e+07 | 0 | 0 | 0 | 0 | 0 |
+| kingofcoinflips | cache | 13772 | 13751 | 21 | 0 | 367 | 40/40 | 4.522e-10 | 0 | 1.275e+07 | 1.732e+07 | 0 | 0 | 0 | 0 | 0 |
 | hqb.prediction | cache | 84 | 71 | 13 | 0 | 0 | 40/40 | 0 | 0 | 0 | 8.375e+05 | 0 | 0 | 0 | 0 | 0 |
 | greater-fools | cache | 18 | 4 | 14 | 0 | 0 | 4/4 | 0 | 0 | 0 | 7.224e+05 | 0 | 0 | 0 | 0 | 0 |
 | 02a923d2f6edbc894e76357104e6 | cache | 608 | 608 | 0 | 0 | 19 | 40/40 | 5.327e-10 | 1.438e+05 | 1.53e+07 | 2.936e+06 | 0 | 0 | 0 | 0 | 0 |
 | KimballDavies | cache | 4 | 2 | 2 | 0 | 0 | 2/2 | 5.821e-11 | 0 | 0 | 5.135e+05 | 0 | 0 | 0 | 0 | 0 |
 | brockthebaby | cache | 1067 | 1067 | 0 | 0 | 91 | 40/40 | 2.49e-10 | 0 | 1.752e+07 | 4.464e+06 | 0 | 0 | 0 | 0 | 0 |
 | A1d29 | cache | 9 | 9 | 0 | 0 | 0 | 9/9 | 0 | 1.92e+06 | 0 | 1.94e+06 | 0 | 0 | 0 | 0 | 0 |
-| completion | cache | 883 | 866 | 17 | 0 | 274 | 40/40 | 9.067e-11 | 3.6e+04 | 4.1e+04 | 4.179e+06 | 4,000 | 5,100 | 5,100 | 3,557 | 0 |
-| easypredict | cache | 9284 | 9273 | 11 | 2 | 279 | 40/40 | 2.676e-10 | 0 | 9.15e+06 | 1.261e+07 | 0 | 0 | 0 | 0 | 0 |
+| easypredict | cache | 9288 | 9277 | 11 | 0 | 279 | 40/40 | 2.676e-10 | 0 | 9.15e+06 | 1.261e+07 | 0 | 0 | 0 | 0 | 0 |
 | 0x6f2628a8 | cache | 607 | 607 | 0 | 0 | 10 | 40/40 | 5.89e-10 | 3e+05 | 1.752e+07 | 4.303e+06 | 0 | 0 | 0 | 0 | 0 |
 | 0x01542a21 | cache | 561 | 561 | 0 | 0 | 5 | 40/40 | 5.93e-10 | 0 | 2.288e+07 | 5.261e+06 | 1.084e+04 | 0 | 0 | 0 | 0 |
 | 0x1461cc6e | cache | 563 | 563 | 0 | 0 | 5 | 40/40 | 3.794e-10 | 0 | 1.836e+07 | 5.834e+06 | 2.322e+04 | 0 | 0 | 0 | 0 |
@@ -720,7 +816,7 @@ Settlement flow = a collateral transfer between the wallet and CTF, the NegRiskA
 | 0xb85e5c96 | cache | 470 | 470 | 0 | 0 | 17 | 40/40 | 2.24e-10 | 0 | 9.033e+06 | 1.868e+06 | 8,350 | 0 | 0 | 0 | 0 |
 | stingo43 | cache | 2282 | 2280 | 2 | 0 | 604 | 40/40 | 7.816e-13 | 0 | 0 | 2.423e+06 | 0 | 0 | 0 | 0 | 0 |
 | retokloreretpo | cache | 96 | 65 | 31 | 0 | 148 | 40/40 | 0 | 0 | 284.3 | 2.278e+05 | 0 | 0 | 0 | 0 | 0 |
-| getbipped | cache | 11165 | 11143 | 22 | 2 | 262 | 40/40 | 2.122e-10 | 0 | 1.243e+07 | 6.156e+06 | 752.7 | 0 | 0 | 0 | 0 |
+| getbipped | cache | 11169 | 11147 | 22 | 0 | 262 | 40/40 | 2.122e-10 | 0 | 1.243e+07 | 6.156e+06 | 752.7 | 0 | 0 | 0 | 0 |
 | 0x9066aa36 | cache | 1545 | 1545 | 0 | 0 | 92 | 40/40 | 4.479e-10 | 0 | 2.239e+07 | 4.718e+06 | 0 | 0 | 0 | 0 | 0 |
 | 0x054ec2f0 | cache | 1 | 1 | 0 | 0 | 0 | 1/1 | 0 | 0 | 0 | 2.245e+05 | 0 | 0 | 0 | 0 | 0 |
 | Marketing101 | cache | 2169 | 1991 | 178 | 0 | 359 | 40/40 | 3.872e-11 | 0 | 0 | 4.26e+06 | 0 | 0 | 0 | 0 | 0 |
@@ -730,74 +826,120 @@ Settlement flow = a collateral transfer between the wallet and CTF, the NegRiskA
 | AndreasSchm | cache | 187 | 126 | 61 | 0 | 36 | 40/40 | 0 | 0 | 0 | 6.902e+05 | 0 | 0 | 0 | 0 | 0 |
 | gabagool22 | targeted | 10498 | 10498 | 0 | 0 | 316 | 40/40 | 1.562e-09 | 0 | 7.124e+07 | 9.711e+05 | 0 | 0 | 0 | 0 | 0 |
 | 0x1979ae6b | targeted | 871 | 871 | 0 | 0 | 0 | 40/40 | 1.233e-09 | 0 | 1.124e+07 | 4.967e+07 | 0 | 0 | 0 | 0 | 0 |
-| 0xf705fa04 | full | 4196 | 3592 | 604 | 0 | 1507 | 40/40 | 0 | 8.894e+05 | 2.787e+06 | 2.804e+07 | 0 | 0 | 0 | 0 | 0 |
+| 0xf705fa04 | full | 4198 | 3593 | 605 | 0 | 1507 | 40/40 | 0 | 8.894e+05 | 2.787e+06 | 2.804e+07 | 0 | 0 | 0 | 0 | 0 |
 | 0xd189664c | full | 14247 | 14176 | 71 | 0 | 1808 | 40/40 | 6.062e-10 | 1.34e+07 | 4.464e+06 | 1.109e+08 | 2.511e+06 | 0 | 0 | 0 | 0 |
 | 0xd69be738 | full | 13295 | 13295 | 0 | 0 | 220 | 40/40 | 0 | 2.694e+09 | 2.131e+06 | 2.697e+09 | 0 | 0 | 0 | 0 | 0 |
 | 0xbd027484 | full | 219 | 219 | 0 | 0 | 34 | 40/40 | 0 | 0 | 4.776e+05 | 2.876e+06 | 0 | 0 | 0 | 0 | 0 |
+| completion | cache | 883 | 881 | 2 | 0 | 285 | 40/40 | 9.067e-11 | 4.11e+04 | 4.61e+04 | 4.182e+06 | 4,000 | 0 | 0 | 0 | 0 |
+| elPolloLoco | cache | 1043 | 992 | 51 | 0 | 71 | 40/40 | 0 | 0 | 1.335e+05 | 3.852e+06 | 1.757e+05 | 0 | 0 | 0 | 0 |
 
 
 Unmatched transactions by receipt class (all wallets):
 
 | side | kind | txs | usd |
 |---|---|---|---|
-| API only | merge | 11 | 9,426 |
-| on-chain only | merge | 9 | 8,205 |
-| on-chain only | redeem | 35 | 2.917e+04 |
-| on-chain only | split | 2 | -5,100 |
-| on-chain only | wrap_or_transfer | 1274 | -6.665e+06 |
+| on-chain only | wrap_or_transfer | 1275 | -6.665e+06 |
 
 
 ## Table 17. Cash-flow PnL on-chain vs the official economic PnL
 
-cash_pnl = collateral balance now + value of positions still held (Data API OPEN / REDEEMABLE / MERGEABLE) + withdrawals - deposits. Deposits / withdrawals = plain transfers (receipt without OrderFilled) with non-Polymarket addresses, plus pUSD mints paid by someone else and unwraps paid to someone else; payout distributors count as income. Transfers left unclassified (below the receipt threshold) give the bound: cash_pnl_if_unclassified_funding. Outcome tokens moved to or from other wallets are not valued (see Table 20). w1_local_ledger: W1 table 1, only for the wallets W1 could not reconcile.
+cash_pnl = collateral balance now + value of positions still held (Data API OPEN / REDEEMABLE / MERGEABLE, one value per token) + withdrawals - deposits. Deposits / withdrawals = plain transfers (receipt without OrderFilled) with non-Polymarket addresses, plus pUSD mints paid by someone else and unwraps paid to someone else; a payment through the Disperse batch-transfer contract belongs to the transaction sender. Income = transfers in transactions with a Data API REWARD / REBATE / YIELD / REFERRAL row (labelled), payments from the Polymarket payout senders in config chain.ops_payers_observed without such a row (ops_unlabelled) and other payout distributors. The official economic_pnl counts only the labelled income, so cash_pnl_official_basis = cash_pnl - ops_unlabelled - other payers, and gap_vs_official uses it. bound = the same with transfers left unclassified (below the receipt threshold, receipt_min_usd) counted as deposits / withdrawals. Outcome tokens moved by plain transfer carry their cost in the official numbers but not in cash (Table 21). official_source_block: the block of the official numbers, read in the same run, minutes after the transfers (transfers_last_block). w1_local_ledger: W1 table 1, only for the wallets W1 could not reconcile.
 
-| name | cash_pnl | cash_pnl_if_unclassified_funding | official_economic_pnl | gap_vs_official | official_within_bound | w1_local_ledger | deposits | withdrawals | deposits_via_pusd_mint | balance_now | held_positions | income_from_payers | unclassified_in | unclassified_out |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| justdance | 2.181e+06 | 2.394e+06 | 2.181e+06 | -0.0% | True |  | 1.892e+06 | 3.718e+06 | 5.45e+05 | 4.569e+04 | 3.096e+05 | 1.224e+05 | 2,915 | 2.158e+05 |
-| Tokor | 1.638e+06 | 1.651e+06 | 1.646e+06 | -0.4% | True |  | 4.864e+05 | 1.651e+06 | 4.862e+05 | 2.012e+05 | 2.726e+05 | 2.403e+04 | 3,766 | 1.676e+04 |
-| coinman2 | 1.42e+06 | 1.511e+06 | 1.421e+06 | -0.1% | True | 1.318e+06 | 9.895e+05 | 2.248e+06 | 3.249e+05 | 8.878e+04 | 7.265e+04 | 3.538e+04 | 656.1 | 9.159e+04 |
-| 0xa95bfdb | 9.38e+05 | 9.38e+05 | 9.392e+05 | -0.1% | False |  | 8.45e+05 | 1.783e+06 | 0 | 3.725e-09 | 0 | 48.95 | 5.821 | 10 |
-| 0x75973c66 | 9.212e+05 | 9.212e+05 | 9.212e+05 | 0.0% | True |  | 1.5e+04 | 9.362e+05 | 1.5e+04 | 0 | 0 | 3,867 | 1.27 | 0 |
-| stonksgoup | 9.231e+05 | 9.231e+05 | 9.233e+05 | -0.0% | False | 8.556e+05 | 6.495e+05 | 1.573e+06 | 0 | 0 | 0 | 1,752 | 0 | 0 |
-| 0x6e1d5040 | 7.644e+05 | 1.214e+06 | 7.658e+05 | -0.2% | True |  | 3.452e+06 | 4.217e+06 | 0 | 0.002503 | 0 | 5.278e+04 | 518.7 | 4.496e+05 |
-| Circus-995 | 6.992e+05 | 6.991e+05 | 7e+05 | -0.1% | False |  | 1.033e+06 | 1.732e+06 | 0 | -1.863e-09 | 0 | 1,518 | 173.9 | 72 |
-| easyclap | 8.772e+05 | 9.694e+05 | 8.638e+05 | 1.6% | False |  | 6.961e+05 | 1.452e+06 | 3e+05 | 8.07e+04 | 4.111e+04 | 2.578e+04 | 36.86 | 9.22e+04 |
-| 0xde17f714 | 7.01e+05 | 7.01e+05 | 7.018e+05 | -0.1% | False |  | 1.613e+06 | 2.314e+06 | 0 | 0 | 0 | 4,061 | 1.11 | 0.12 |
-| HaileyWelch | 9.893e+05 | 1.01e+06 | 8.956e+05 | 10.5% | False |  | 1.369e+06 | 2.275e+06 | 1.3e+05 | 6.562e+04 | 1.723e+04 | 9.95e+04 | 0.4067 | 2.05e+04 |
-| kingofcoinflips | 7.427e+05 | 8.707e+05 | 7.405e+05 | 0.3% | False |  | 7.648e+05 | 1.39e+06 | 3.4e+05 | 1.113e+05 | 6,125 | 4.186e+04 | 31.33 | 1.281e+05 |
-| elPolloLoco | 5.847e+05 | 5.548e+05 | 5.655e+05 | 3.4% | True |  | 4.895e+06 | 5.37e+06 | 0 | 10.51 | 1.1e+05 | 1.558e+05 | 2.001e+05 | 1.702e+05 |
-| hqb.prediction | 6.191e+05 | 6.154e+05 | 6.137e+05 | 0.9% | False |  | 1.559e+05 | 7.01e+05 | 1.559e+05 | 8,919 | 6.498e+04 | 2,248 | 7,700 | 4,002 |
-| greater-fools | 5.88e+05 | 5.883e+05 | 5.881e+05 | -0.0% | True |  | 1.347e+05 | 4.255e+05 | 1.346e+05 | 2.972e+05 | 0 | 558.7 | 623.6 | 861.7 |
-| 02a923d2f6edbc894e76357104e6 | 5.74e+05 | 5.74e+05 | 5.743e+05 | -0.0% | False |  | 2.469e+06 | 3.044e+06 | 0 | 0 | 0 | 0 | 2.005 | 17.9 |
-| KimballDavies | 5.431e+05 | 5.431e+05 | 5.431e+05 | -0.0% | False |  | 1.259e+05 | 6.69e+05 | 0 | 1.164e-10 | 0 | 27.27 | 11 | 10 |
-| brockthebaby | 5.214e+05 | 5.214e+05 | 5.216e+05 | -0.0% | False |  | 1.739e+06 | 2.26e+06 | 0 | 0 | 0 | 0 | 0 | 0 |
-| A1d29 | 4.893e+05 | 4.893e+05 | 4.89e+05 | 0.1% | False |  | 5.05e+05 | 9.937e+05 | 0 | -4.657e-10 | 602.5 | 0 | 0.21 | 0 |
-| completion | 5.41e+05 | 5.402e+05 | 5.394e+05 | 0.3% | False |  | 7.774e+05 | 1.288e+06 | 0 | 423.1 | 3e+04 | 1.314e+04 | 836.3 | 15 |
-| easypredict | 5.022e+05 | 5.609e+05 | 4.967e+05 | 1.1% | False |  | 5.224e+05 | 9.58e+05 | 5e+04 | 3.45e+04 | 3.21e+04 | 1.449e+04 | 432.7 | 5.914e+04 |
-| 0x6f2628a8 | 4.606e+05 | 4.606e+05 | 4.61e+05 | -0.1% | False |  | 1.57e+06 | 2.03e+06 | 0 | 0.1095 | 0 | 0 | 2.377 | 8 |
-| 0x01542a21 | 4.54e+05 | 4.54e+05 | 4.547e+05 | -0.2% | False |  | 1.179e+06 | 1.633e+06 | 0 | 19.74 | 0 | 0 | 19.74 | 0 |
-| 0x1461cc6e | 4.481e+05 | 4.482e+05 | 4.487e+05 | -0.1% | False |  | 2.908e+06 | 3.356e+06 | 0 | 5.588e-09 | 0 | 9.38 | 70.79 | 90 |
-| manwithahat | 4.246e+05 | 4.246e+05 | 4.248e+05 | -0.1% | False |  | 9.27e+05 | 1.352e+06 | 0 | -1.863e-09 | 0 | 966.9 | 0.02194 | 0 |
-| predictorxyz | 4.104e+05 | 4.104e+05 | 4.105e+05 | -0.0% | False |  | 7.05e+04 | 4.809e+05 | 0 | 1.164e-10 | 0 | 59.2 | 0 | 0 |
-| vrooo0m | 4.088e+05 | 4.088e+05 | 4.093e+05 | -0.1% | False |  | 1.107e+05 | 5.195e+05 | 0 | 1.863e-09 | 0 | 79.48 | 0 | 0 |
-| 0xb85e5c96 | 4.014e+05 | 4.014e+05 | 4.015e+05 | -0.0% | False |  | 7.748e+05 | 1.176e+06 | 0 | 0 | 0 | 0 | 0.01 | 16.61 |
-| stingo43 | 3.821e+05 | 3.821e+05 | 3.822e+05 | -0.0% | False |  | 5.517e+04 | 4.372e+05 | 0 | 1.164e-10 | 0 | 1,116 | 108.9 | 200 |
-| retokloreretpo | 3.882e+05 | 3.79e+05 | 3.838e+05 | 1.1% | True |  | 6.031e+04 | 4.485e+05 | 3.022e+04 | 1.164e-10 | 0 | 2,967 | 1.277e+04 | 3,589 |
-| getbipped | 4.347e+05 | 4.98e+05 | 4.437e+05 | -2.0% | True |  | 9.298e+05 | 1.12e+06 | 3.3e+05 | 4.676e+04 | 1.977e+05 | 4.899e+04 | 2,292 | 6.567e+04 |
-| 0x9066aa36 | 3.705e+05 | 3.706e+05 | 3.71e+05 | -0.1% | False |  | 1.854e+06 | 2.225e+06 | 0 | -1.863e-09 | 0 | 0 | 0 | 25 |
-| 0x054ec2f0 | 3.542e+05 | 3.542e+05 | 3.542e+05 | -0.0% | False |  | 4.299e+05 | 1.5e+05 | 0 | 6.341e+05 | 0 | 0.1694 | 1 | 0 |
-| Marketing101 | 4.943e+05 | 4.951e+05 | 4.946e+05 | -0.1% | True |  | 1.55e+06 | 2.027e+06 | 0 | 1.72e+04 | 0 | 1.461e+05 | 103.3 | 855.2 |
-| x6916Cc00AA1c3e75ECf4081DF7c | 6.994e+05 | -7.367e+04 | 5.854e+05 | 19.5% | True |  | 5.989e+04 | 1e+05 | 0 | 1.396e+05 | 5.197e+05 | 6.22e+04 | 8.192e+05 | 4.612e+04 |
-| Cyclewin | 3.388e+05 | 3.384e+05 | 3.407e+05 | -0.6% | False |  | 3.998e+04 | 3.001e+05 | 3.995e+04 | 6.561e+04 | 1.306e+04 | 432.9 | 405.2 | 0 |
-| D7422D98eA0d5b6Dd942a8eEd1d2 | 1.844e+05 | 1.847e+05 | 1.852e+05 | -0.4% | False |  | 1.263e+05 | 3.107e+05 | 2.337e+04 | 0.8051 | 0 | 10.77 | 1,220 | 1,502 |
-| AndreasSchm | 1.692e+05 | 2.105e+05 | 1.702e+05 | -0.6% | True |  | 4.413e+05 | 5.877e+05 | 4.276e+05 | 1.125e+04 | 1.152e+04 | 908.6 | 976.4 | 4.229e+04 |
-| 0xf705fa04 | 3.72e+06 | 3.972e+06 | 2.993e+06 | 24.3% | False | 3.578e+06 | 2.375e+07 | 2.612e+07 | 0 | 1.255e+05 | 1.23e+06 | 6.758e+04 | 1.419e+04 | 2.656e+05 |
-| 0xd189664c | 3.379e+06 | 3.429e+06 | 7.319e+05 | 361.7% | False | 3.256e+06 | 8.735e+06 | 1.165e+07 | 0 | 1,642 | 4.61e+05 | 1.347e+04 | 3.198e+05 | 3.697e+05 |
-| 0xd69be738 | 2.459e+05 | 2.457e+05 | 3.56e+05 | -30.9% | False | 7.821e+05 | 1.513e+06 | 1.759e+06 | 0 | 0.1 | 0 | 0 | 286.1 | 20 |
-| 0xbd027484 | 4.936e+05 | 4.936e+05 | 4.001e+05 | 23.4% | False | 6.809e+05 | 2.779e+06 | 3.272e+06 | 0 | 3.999e-06 | 0 | 0 | 0.006305 | 0 |
+| name | cash_pnl | cash_pnl_official_basis | bound_official_basis | official_economic_pnl | gap_vs_official | official_within_bound | w1_local_ledger | deposits | withdrawals | balance_now | held_positions | unclassified_in | unclassified_out |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| justdance | 2.185e+06 | 2.185e+06 | 2.219e+06 | 2.188e+06 | -0.15% | True |  | 1.893e+06 | 3.718e+06 | 4.766e+04 | 3.122e+05 | 1.13 | 3.412e+04 |
+| Tokor | 1.64e+06 | 1.639e+06 | 1.643e+06 | 1.653e+06 | -0.80% | False |  | 4.862e+05 | 1.651e+06 | 2.005e+05 | 2.746e+05 | 0.01 | 3,887 |
+| coinman2 | 1.422e+06 | 1.42e+06 | 1.443e+06 | 1.421e+06 | -0.08% | True | 1.318e+06 | 9.894e+05 | 2.248e+06 | 9.072e+04 | 7.257e+04 | 8.141 | 2.334e+04 |
+| 0xa95bfdb | 9.38e+05 | 9.38e+05 | 9.38e+05 | 9.392e+05 | -0.12% | False |  | 8.45e+05 | 1.783e+06 | 3.725e-09 | 0 | 5.821 | 10 |
+| 0x75973c66 | 9.212e+05 | 9.212e+05 | 9.212e+05 | 9.212e+05 | 0.00% | True |  | 1.5e+04 | 9.362e+05 | 0 | 0 | 1.27 | 0 |
+| stonksgoup | 9.231e+05 | 9.231e+05 | 9.231e+05 | 9.233e+05 | -0.02% | False | 8.556e+05 | 6.495e+05 | 1.573e+06 | 0 | 0 | 0 | 0 |
+| 0x6e1d5040 | 7.65e+05 | 7.65e+05 | 8.521e+05 | 7.658e+05 | -0.11% | True |  | 3.452e+06 | 4.217e+06 | 0.002503 | 0 | 0.56 | 8.709e+04 |
+| Circus-995 | 6.992e+05 | 6.992e+05 | 6.991e+05 | 7e+05 | -0.11% | False |  | 1.033e+06 | 1.732e+06 | -1.863e-09 | 0 | 173.9 | 72 |
+| easyclap | 8.775e+05 | 8.77e+05 | 8.965e+05 | 8.64e+05 | 1.50% | False |  | 6.961e+05 | 1.452e+06 | 8.064e+04 | 4.139e+04 | 0 | 1.947e+04 |
+| 0xde17f714 | 7.01e+05 | 7.01e+05 | 7.01e+05 | 7.018e+05 | -0.11% | False |  | 1.613e+06 | 2.314e+06 | 0 | 0 | 1.11 | 0.12 |
+| HaileyWelch | 9.892e+05 | 8.996e+05 | 9.047e+05 | 8.95e+05 | 0.51% | False |  | 1.369e+06 | 2.275e+06 | 6.613e+04 | 1.667e+04 | 0.008768 | 5,079 |
+| kingofcoinflips | 7.429e+05 | 7.413e+05 | 7.681e+05 | 7.398e+05 | 0.21% | False |  | 7.648e+05 | 1.39e+06 | 1.11e+05 | 6,708 | 9.429 | 2.68e+04 |
+| hqb.prediction | 6.136e+05 | 6.136e+05 | 6.133e+05 | 6.136e+05 | -0.01% | False |  | 1.559e+05 | 7.01e+05 | 8,935 | 5.951e+04 | 2,601 | 2,285 |
+| greater-fools | 5.881e+05 | 5.881e+05 | 5.889e+05 | 5.881e+05 | -0.00% | True |  | 1.346e+05 | 4.255e+05 | 2.972e+05 | 0 | 0 | 861.7 |
+| 02a923d2f6edbc894e76357104e6 | 5.74e+05 | 5.74e+05 | 5.74e+05 | 5.743e+05 | -0.05% | False |  | 2.469e+06 | 3.044e+06 | 0 | 0 | 2.005 | 17.9 |
+| KimballDavies | 5.431e+05 | 5.431e+05 | 5.431e+05 | 5.431e+05 | -0.00% | False |  | 1.259e+05 | 6.69e+05 | 1.164e-10 | 0 | 11 | 10 |
+| brockthebaby | 5.214e+05 | 5.214e+05 | 5.214e+05 | 5.216e+05 | -0.04% | False |  | 1.739e+06 | 2.26e+06 | 0 | 0 | 0 | 0 |
+| A1d29 | 4.89e+05 | 4.89e+05 | 4.89e+05 | 4.89e+05 | -0.00% | True |  | 5.05e+05 | 9.937e+05 | -4.657e-10 | 301.2 | 0.21 | 0 |
+| easypredict | 5.018e+05 | 5.018e+05 | 5.176e+05 | 4.961e+05 | 1.14% | False |  | 5.228e+05 | 9.58e+05 | 3.458e+04 | 3.202e+04 | 0 | 1.581e+04 |
+| 0x6f2628a8 | 4.606e+05 | 4.606e+05 | 4.606e+05 | 4.61e+05 | -0.08% | False |  | 1.57e+06 | 2.03e+06 | 0.1095 | 0 | 1.007 | 8 |
+| 0x01542a21 | 4.54e+05 | 4.54e+05 | 4.54e+05 | 4.547e+05 | -0.15% | False |  | 1.179e+06 | 1.633e+06 | 19.74 | 0 | 19.74 | 0 |
+| 0x1461cc6e | 4.481e+05 | 4.481e+05 | 4.482e+05 | 4.487e+05 | -0.12% | False |  | 2.908e+06 | 3.356e+06 | 5.588e-09 | 0 | 70.79 | 90 |
+| manwithahat | 4.246e+05 | 4.246e+05 | 4.246e+05 | 4.248e+05 | -0.06% | False |  | 9.27e+05 | 1.352e+06 | -1.863e-09 | 0 | 0.02194 | 0 |
+| predictorxyz | 4.104e+05 | 4.104e+05 | 4.104e+05 | 4.105e+05 | -0.01% | False |  | 7.05e+04 | 4.809e+05 | 1.164e-10 | 0 | 0 | 0 |
+| vrooo0m | 4.088e+05 | 4.088e+05 | 4.088e+05 | 4.093e+05 | -0.10% | False |  | 1.107e+05 | 5.195e+05 | 1.863e-09 | 0 | 0 | 0 |
+| 0xb85e5c96 | 4.014e+05 | 4.014e+05 | 4.014e+05 | 4.015e+05 | -0.04% | False |  | 7.748e+05 | 1.176e+06 | 0 | 0 | 0.01 | 16.61 |
+| stingo43 | 3.821e+05 | 3.821e+05 | 3.821e+05 | 3.822e+05 | -0.03% | False |  | 5.517e+04 | 4.372e+05 | 1.164e-10 | 0 | 108.9 | 200 |
+| retokloreretpo | 3.826e+05 | 3.826e+05 | 3.823e+05 | 3.838e+05 | -0.32% | False |  | 6.716e+04 | 4.498e+05 | 1.164e-10 | 0 | 1,428 | 1,080 |
+| getbipped | 4.388e+05 | 4.388e+05 | 4.584e+05 | 4.452e+05 | -1.44% | True |  | 9.297e+05 | 1.12e+06 | 5.202e+04 | 1.964e+05 | 0 | 1.961e+04 |
+| 0x9066aa36 | 3.705e+05 | 3.705e+05 | 3.706e+05 | 3.71e+05 | -0.13% | False |  | 1.854e+06 | 2.225e+06 | -1.863e-09 | 0 | 0 | 25 |
+| 0x054ec2f0 | 3.542e+05 | 3.542e+05 | 3.542e+05 | 3.542e+05 | -0.00% | False |  | 4.299e+05 | 1.5e+05 | 6.341e+05 | 0 | 1 | 0 |
+| Marketing101 | 4.943e+05 | 4.943e+05 | 4.951e+05 | 4.946e+05 | -0.05% | True |  | 1.55e+06 | 2.027e+06 | 1.72e+04 | 0 | 103.3 | 855.2 |
+| x6916Cc00AA1c3e75ECf4081DF7c | 6.069e+05 | 6.056e+05 | 4.411e+05 | 5.863e+05 | 3.28% | True |  | 5.984e+04 | 1e+05 | 1.207e+05 | 4.46e+05 | 1.73e+05 | 8,539 |
+| Cyclewin | 3.403e+05 | 3.403e+05 | 3.403e+05 | 3.397e+05 | 0.16% | False |  | 3.995e+04 | 3.001e+05 | 6.561e+04 | 1.453e+04 | 0 | 0 |
+| D7422D98eA0d5b6Dd942a8eEd1d2 | 1.852e+05 | 1.852e+05 | 1.851e+05 | 1.852e+05 | -0.03% | False |  | 1.264e+05 | 3.116e+05 | 0.8051 | 0 | 142.5 | 123.6 |
+| AndreasSchm | 1.703e+05 | 1.703e+05 | 1.818e+05 | 1.699e+05 | 0.21% | False |  | 4.417e+05 | 5.878e+05 | 1.117e+04 | 1.304e+04 | 36.54 | 1.158e+04 |
+| 0xf705fa04 | 3.712e+06 | 3.712e+06 | 3.733e+06 | 2.983e+06 | 24.43% | False | 3.578e+06 | 2.375e+07 | 2.612e+07 | 1.148e+05 | 1.232e+06 | 797.2 | 2.157e+04 |
+| 0xd189664c | 3.195e+06 | 3.195e+06 | 3.192e+06 | 7.319e+05 | 336.53% | False | 3.256e+06 | 9.036e+06 | 1.2e+07 | 1,642 | 2.305e+05 | 4,201 | 1,659 |
+| 0xd69be738 | 2.459e+05 | 2.459e+05 | 2.457e+05 | 3.56e+05 | -30.91% | False | 7.821e+05 | 1.513e+06 | 1.759e+06 | 0.1 | 0 | 286.1 | 20 |
+| 0xbd027484 | 4.936e+05 | 4.936e+05 | 4.936e+05 | 4.001e+05 | 23.39% | False | 6.809e+05 | 2.779e+06 | 3.272e+06 | 3.999e-06 | 0 | 0.006305 | 0 |
+| completion | 5.395e+05 | 5.395e+05 | 5.393e+05 | 5.395e+05 | -0.01% | False |  | 7.774e+05 | 1.288e+06 | 427 | 2.841e+04 | 151.1 | 15 |
+| elPolloLoco | 6.006e+05 | 5.961e+05 | 5.864e+05 | 5.674e+05 | 5.05% | False |  | 5.048e+06 | 5.537e+06 | 10.72 | 1.116e+05 | 1.058e+04 | 931 |
 
 
-Tier A (38): within 1% 31, within 2% 34, within 5% 36, median absolute gap 0.12%. Same wallets with unclassified transfers counted as deposits / withdrawals instead: within 1% 26, within 2% 28, within 5% 28, median absolute gap 0.13%. All 42 rows incl. the wallets W1 excluded: within 1% 31, within 2% 34, within 5% 36, median absolute gap 0.13%. Held positions are valued with the Data API, so this is not fully independent of the official numbers.
+Table 17b. Income, Disperse deposits, held-position duplicates and snapshot blocks. held_positions_undeduplicated = the sum over the three status queries as computed before the fix.
+
+| name | income_labelled | api_income_rows_usd | official_wallet_income | income_ops_unlabelled | income_other_payers | deposits_via_disperse | deposits_via_pusd_mint | held_positions_undeduplicated | held_positions | receipt_min_usd | transfers_last_block | official_source_block |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| justdance | 1.247e+05 | 1.247e+05 | 1.247e+05 | 41.47 | 0 | 560.3 | 5.45e+05 | 3.124e+05 | 3.122e+05 | 50 | 9.94e+07 | 9.94e+07 |
+| Tokor | 2.754e+04 | 2.754e+04 | 2.752e+04 | 424.8 | 0 | 0 | 4.862e+05 | 2.746e+05 | 2.746e+05 | 50 | 9.94e+07 | 9.94e+07 |
+| coinman2 | 3.391e+04 | 3.391e+04 | 3.391e+04 | 2,165 | 0 | 0 | 3.249e+05 | 7.257e+04 | 7.257e+04 | 50 | 9.94e+07 | 9.94e+07 |
+| 0xa95bfdb | 48.95 | 48.95 | 48.95 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.601e+07 | 7.602e+07 |
+| 0x75973c66 | 3,867 | 3,867 | 3,867 | 0 | 0 | 0 | 1.5e+04 | 0 | 0 | 500 | 9.118e+07 | 9.053e+07 |
+| stonksgoup | 1,735 | 1,735 | 1,735 | 17.2 | 0 | 0 | 0 | 0 | 0 | 500 | 7.622e+07 | 9.939e+07 |
+| 0x6e1d5040 | 5.355e+04 | 5.355e+04 | 5.355e+04 | 0 | 0 | 0 | 0 | 0 | 0 | 50 | 9.003e+07 | 8.904e+07 |
+| Circus-995 | 1,518 | 1,518 | 1,518 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.058e+07 | 6.978e+07 |
+| easyclap | 2.537e+04 | 2.537e+04 | 2.537e+04 | 462.9 | 0 | 0 | 3e+05 | 4.139e+04 | 4.139e+04 | 50 | 9.94e+07 | 9.94e+07 |
+| 0xde17f714 | 4,061 | 4,061 | 4,061 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.518e+07 | 8.52e+07 |
+| HaileyWelch | 9,908 | 9,908 | 9,908 | 8.96e+04 | 0 | 0 | 1.3e+05 | 1.667e+04 | 1.667e+04 | 50 | 9.94e+07 | 9.94e+07 |
+| kingofcoinflips | 4.033e+04 | 4.033e+04 | 4.033e+04 | 1,565 | 0 | 0 | 3.4e+05 | 6,708 | 6,708 | 50 | 9.94e+07 | 9.94e+07 |
+| hqb.prediction | 2,248 | 2,248 | 2,248 | 0 | 0 | 0 | 1.559e+05 | 6.47e+04 | 5.951e+04 | 50 | 9.94e+07 | 9.94e+07 |
+| greater-fools | 1,218 | 1,218 | 1,218 | 0 | 0 | 0 | 1.346e+05 | 0 | 0 | 500 | 9.866e+07 | 9.866e+07 |
+| 02a923d2f6edbc894e76357104e6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.002e+07 | 8.002e+07 |
+| KimballDavies | 27.27 | 27.27 | 27.27 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.757e+07 | 7.981e+07 |
+| brockthebaby | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.733e+07 | 7.735e+07 |
+| A1d29 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 602.5 | 301.2 | 500 | 8.428e+07 | 8.377e+07 |
+| easypredict | 1.449e+04 | 1.449e+04 | 1.449e+04 | 0 | 0 | 0 | 5e+04 | 3.202e+04 | 3.202e+04 | 50 | 9.94e+07 | 9.94e+07 |
+| 0x6f2628a8 | 1.37 | 1.37 | 1.37 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.122e+07 | 8.123e+07 |
+| 0x01542a21 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.415e+07 | 8.261e+07 |
+| 0x1461cc6e | 9.38 | 9.38 | 9.38 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.39e+07 | 8.39e+07 |
+| manwithahat | 966.9 | 966.9 | 966.9 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.468e+07 | 7.469e+07 |
+| predictorxyz | 59.2 | 59.2 | 59.2 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.357e+07 | 8.356e+07 |
+| vrooo0m | 79.48 | 79.48 | 79.48 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.381e+07 | 7.379e+07 |
+| 0xb85e5c96 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.002e+07 | 8.002e+07 |
+| stingo43 | 1,116 | 1,116 | 1,116 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 9.194e+07 | 9.937e+07 |
+| retokloreretpo | 2,967 | 2,967 | 2,967 | 0 | 0 | 0 | 3.022e+04 | 0 | 0 | 50 | 9.482e+07 | 9.935e+07 |
+| getbipped | 5.142e+04 | 5.142e+04 | 5.141e+04 | 0 | 0 | 0 | 3.3e+05 | 1.964e+05 | 1.964e+05 | 50 | 9.94e+07 | 9.94e+07 |
+| 0x9066aa36 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.911e+07 | 7.873e+07 |
+| 0x054ec2f0 | 0.1694 | 0.1694 | 0.1694 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.352e+07 | 8.356e+07 |
+| Marketing101 | 1.461e+05 | 1.461e+05 | 1.461e+05 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 9.782e+07 | 9.94e+07 |
+| x6916Cc00AA1c3e75ECf4081DF7c | 6.221e+04 | 6.221e+04 | 6.218e+04 | 1,285 | 21.25 | 0 | 0 | 5.376e+05 | 4.46e+05 | 50 | 9.94e+07 | 9.94e+07 |
+| Cyclewin | 872.8 | 872.8 | 872.8 | 0 | 0 | 0 | 3.995e+04 | 1.453e+04 | 1.453e+04 | 500 | 9.94e+07 | 9.94e+07 |
+| D7422D98eA0d5b6Dd942a8eEd1d2 | 986.4 | 986.4 | 986.4 | 0 | 0 | 0 | 2.337e+04 | 0 | 0 | 50 | 9.897e+07 | 9.94e+07 |
+| AndreasSchm | 1,181 | 1,181 | 1,179 | 0 | 0 | 0 | 4.276e+05 | 1.304e+04 | 1.304e+04 | 50 | 9.94e+07 | 9.94e+07 |
+| 0xf705fa04 | 7.582e+04 | 7.582e+04 | 7.572e+04 | 0 | 0 | 0 | 0 | 1.232e+06 | 1.232e+06 | 50 | 9.94e+07 | 9.94e+07 |
+| 0xd189664c | 1.598e+04 | 1.598e+04 | 1.598e+04 | 0 | 0 | 0 | 0 | 4.61e+05 | 2.305e+05 | 50 | 9.86e+07 | 9.936e+07 |
+| 0xd69be738 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.948e+07 | 7.132e+07 |
+| 0xbd027484 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.306e+07 | 7.306e+07 |
+| completion | 1.384e+04 | 1.389e+04 | 1.389e+04 | 0 | 0 | 0 | 0 | 2.996e+04 | 2.841e+04 | 500 | 9.94e+07 | 9.94e+07 |
+| elPolloLoco | 1.522e+05 | 1.522e+05 | 1.522e+05 | 4,489 | 12.42 | 0 | 0 | 1.125e+05 | 1.116e+05 | 50 | 9.94e+07 | 9.94e+07 |
+
+
+Tier A (38), official basis: within 1% 33, within 2% 36, within 5% 37, median absolute gap 0.11%. Same wallets with unclassified transfers counted as deposits / withdrawals instead: within 1% 27, within 2% 30, within 5% 35, median absolute gap 0.12%. All 42 rows incl. the wallets W1 excluded: within 1% 33, within 2% 36, within 5% 37, median absolute gap 0.11%. Held positions are valued with the Data API, so this is not fully independent of the official numbers.
 
 ## Table 20. Outcome-token transfers with non-Polymarket addresses (largest counterparties)
 
@@ -922,4 +1064,37 @@ Profile (Data API, newest 400,000 activity rows):
 | volume_by_month | 2026-08:10,456,918;2026-09:17,989,685;2026-10:21,094,311;2026-11:20,043,708;2026-12:4,682,208 |
 | official_economic_pnl | 9.704e+05 |
 | official_volume | 1.301e+08 |
+
+
+## Table 21. Outcome tokens moved by plain transfer: cost carried in the official PnL
+
+Pairs of wallets (scripts/wallet_chain_carry.py): ERC-1155 transfers whose receipt has no OrderFilled and no split / merge / redeem / convert event. Before the market's Gamma closedTime the official numbers move the cost with the tokens (carry = shares x the sender's /v2/positions avg_price); after it the holder at close is settled at the payout and the receiver's redemption is not counted (payout = shares x payout). Predicted cash - official = carry_in_pre - carry_out_pre + payout_in_post - payout_out_post; cash and official come from the same cash_pnl run (official basis). avg_override: the sender has no position row for that token, the price is passed on the command line (W2_chain.md section 9).
+
+| sender_name | receiver_name | txs | tokens | shares | first | last | pre_close_legs | post_close_legs | carry_value | payout_value | avg_missing_legs | avg_override_legs |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0xd49c4579 | 0xd69be738 | 1 | 65 | 1.06e+06 | 2025-02-06 | 2025-02-06 | 65 | 0 | 4.893e+05 | 7.902e+05 | 0 | 1 |
+| 0xd69be738 | 0xbd027484 | 2 | 58 | 1.053e+06 | 2025-05-09 | 2025-05-09 | 58 | 0 | 5.994e+05 | 8.38e+05 | 0 | 1 |
+| 0xbd027484 | 0xb68a63d9 | 1 | 45 | 1.119e+06 | 2025-06-21 | 2025-06-21 | 45 | 0 | 5.057e+05 | 5.37e+05 | 0 | 1 |
+| 0x49cd41c0 | 0xd189664c | 85 | 100 | 2.426e+06 | 2025-07-20 | 2026-01-27 | 119 | 2 | 2.42e+06 | 2.423e+06 | 0 | 0 |
+| 0x49cd41c0 | 0x397a89e3 | 1 | 1 | 2e+04 | 2025-07-26 | 2025-07-26 | 1 | 0 | 1.998e+04 | 2e+04 | 0 | 0 |
+| 0x397a89e3 | 0xd189664c | 1 | 1 | 2e+04 | 2025-07-27 | 2025-07-27 | 0 | 1 | 1.998e+04 | 2e+04 | 0 | 0 |
+| 0xf6943e5e | 0xd189664c | 2 | 3 | 1.136e+04 | 2025-08-05 | 2025-08-07 | 3 | 0 | 1.081e+04 | 1.036e+04 | 0 | 0 |
+| 0xd189664c | 0xf6943e5e | 1 | 3 | 7,354 | 2025-08-06 | 2025-08-06 | 3 | 0 | 6,810 | 6,354 | 0 | 0 |
+| 0xb68a63d9 | 0xf705fa04 | 1 | 91 | 1.528e+06 | 2025-09-25 | 2025-09-25 | 91 | 0 | 7.266e+05 | 7.893e+05 | 0 | 0 |
+
+
+| name | carry_in_pre | carry_out_pre | payout_in_post | payout_out_post | predicted_cash_minus_official | cash_pnl_official_basis | official_economic_pnl | cash_minus_official | residual |
+|---|---|---|---|---|---|---|---|---|---|
+| 0x397a89e3 | 1.998e+04 | 0 | 0 | 2e+04 | -20 |  |  |  |  |
+| 0xb68a63d9 | 5.057e+05 | 7.266e+05 | 0 | 0 | -2.209e+05 | -7.355e+05 | -5.143e+05 | -2.212e+05 | -251.4 |
+| 0xbd027484 | 5.994e+05 | 5.057e+05 | 0 | 0 | 9.369e+04 | 4.936e+05 | 4.001e+05 | 9.356e+04 | -131.9 |
+| 0xd189664c | 2.371e+06 | 6,810 | 8.041e+04 | 0 | 2.444e+06 | 3.195e+06 | 7.319e+05 | 2.463e+06 | 1.854e+04 |
+| 0xd69be738 | 4.893e+05 | 5.994e+05 | 0 | 0 | -1.101e+05 | 2.459e+05 | 3.56e+05 | -1.1e+05 | 107.2 |
+| 0xf6943e5e | 6,810 | 1.081e+04 | 0 | 0 | -4,000 | -3,411 | 581.8 | -3,993 | 6.53 |
+| 0xf705fa04 | 7.266e+05 | 0 | 0 | 0 | 7.266e+05 | 3.712e+06 | 2.983e+06 | 7.289e+05 | 2,229 |
+| 0x49cd41c0 | 0 | 2.38e+06 | 0 | 6.041e+04 | -2.44e+06 | -2.438e+06 | 2,208 | -2.441e+06 | -315.2 |
+| 0xd49c4579 | 0 | 4.893e+05 | 0 | 0 | -4.893e+05 | -2.309e+05 | 9.406e+04 | -3.25e+05 | 1.643e+05 |
+| relay_chain | 2.321e+06 | 2.321e+06 | 0 | 0 | 0 | 3.485e+06 | 3.319e+06 | 1.662e+05 | 1.662e+05 |
+| relay_chain_from_d69 | 2.321e+06 | 1.832e+06 | 0 | 0 | 4.893e+05 | 3.716e+06 | 3.225e+06 | 4.912e+05 | 1,953 |
+| rwo_group | 2.378e+06 | 2.398e+06 | 8.041e+04 | 6.041e+04 | 20 | 7.529e+05 | 7.346e+05 | 1.825e+04 | 1.823e+04 |
 
