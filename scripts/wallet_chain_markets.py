@@ -262,7 +262,7 @@ def main() -> int:
     s = pd.DataFrame(summ)
     prev = out / "summary.csv"
     if prev.exists():
-        old = pd.read_csv(prev)
+        old = pd.read_csv(prev).reindex(columns=s.columns)      # drop columns of older versions of this script
         s = pd.concat([old[~old["wallet"].isin(s["wallet"])], s], ignore_index=True)
     s.to_csv(prev, index=False)
     print(f"written {out}/summary.csv and <wallet>_conditions.csv", flush=True)

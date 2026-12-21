@@ -129,6 +129,7 @@ def main() -> int:
     ap.add_argument("--pairs", nargs="*", default=[], help="sender:receiver (addresses or names)")
     ap.add_argument("--scan", nargs="*", default=[], help="wallets whose plain token transfers are found by a scan")
     ap.add_argument("--scan-pages", type=int, default=3000, help="ERC-1155 pages (1000 legs) per wallet and side")
+    ap.add_argument("--rescan", action="store_true", help="ignore the cached scans under --out/scan/")
     ap.add_argument("--activity-pages", type=int, default=600)
     ap.add_argument("--activity-from", default=str(OUT / "markets" / "cache"),
                     help="reuse <wallet>_activity.parquet from wallet_chain_markets.py when present")
@@ -162,6 +163,9 @@ def main() -> int:
         skip = set(infra_addresses(cfg)) | {"0x" + "00" * 20}
         frames = []
         for wlt in [res(x) for x in a.scan]:
+            if a.rescan:
+                for f in (out / "scan" / f"{wlt}.parquet", out / "scan" / f"{wlt}.json"):
+                    f.unlink(missing_ok=True)
             legs_w, st = scan_wallet(cr, wlt, token_contracts, skip, out / "scan", a.scan_pages)
             cached = Path(a.activity_from) / f"{wlt}_activity.parquet"
             if cached.exists():
