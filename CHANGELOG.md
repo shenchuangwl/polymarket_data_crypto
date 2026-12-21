@@ -85,6 +85,7 @@
   不再总用最新的一次；所用快照时间写在 `scope_note` 里。
 
 ### 修正
+- 日线档位的价格解析漏了「K」：「$112K」被读成 112（2025-08 到 09 月 3 个 BTC 事件、25 个档位）。解析改为集中在 `ladder_model.parse_strike`（支持 K、M），W3 抓取、W3 检验和 W4 回放都用它，并在载入时按题目重新解析；W3 的结果不受影响（那几天整组档位都用 K 写法，比例不变）。`scripts/wallet_w4_p2.py run --spot` 可以接受多个现货文件。
 - `dq` 在真实数据上崩溃：DuckDB 的可空整数列返回 `pd.NA`，原先用 `x == x` 判断缺失值会抛 `TypeError: boolean value of NA is ambiguous`。`dq`、`pnl` 与 CLI 中同类判断统一改用 `pd.notna`。
 - `dq` 结果写 Parquet 失败：截断检查把运行状态字符串（如 `run_capped`）写进 `value`/`threshold` 列，与数值混在一起。现在这两列只要含非数值就整列按文本写出。
 - **PnL 手续费**：实测 `/v2/activity` 的 TRADE 行没有手续费字段，但 `usdc_size` 已含手续费（买入 = 数量×价格 + 手续费，

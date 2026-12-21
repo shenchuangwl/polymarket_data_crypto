@@ -26,7 +26,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -117,8 +116,8 @@ def ladder_slugs(asset: str, day: pd.Timestamp) -> list[str]:
 
 
 def strike_of(q: str) -> float | None:
-    m = re.search(r"above \$?([\d,]+(?:\.\d+)?)", q)
-    return float(m.group(1).replace(",", "")) if m else None
+    from pmresearch.ladder_model import parse_strike
+    return parse_strike(q)
 
 
 def winner(m: dict) -> int | None:
