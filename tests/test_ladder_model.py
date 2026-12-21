@@ -73,3 +73,11 @@ def test_bracket_check_on_synthetic_ladders():
     spot, lad, _ = lmod.synthetic(days=12, assets=("BTC",), fills_per_strike=1)
     b = lmod.bracket_check(lad, lmod.resample_spot(spot))
     assert b["inside_0"].mean() == 1.0                          # outcomes were drawn from the price at the end bar
+
+
+def test_parse_strike_formats():
+    assert lmod.parse_strike("Bitcoin above $112K on August 25?") == 112_000.0
+    assert lmod.parse_strike("Will the price of Bitcoin be above $116,000 on September 20?") == 116_000.0
+    assert lmod.parse_strike("Will the price of XRP be above $0.40 on November 28?") == 0.40
+    assert lmod.parse_strike("Bitcoin above $1.2M on June 1?") == 1_200_000.0
+    assert lmod.parse_strike("Will Bitcoin reach $150,000 in December?") is None

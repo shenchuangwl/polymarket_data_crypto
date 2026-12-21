@@ -24,12 +24,25 @@ that price (+ slip); `maker_only` keeps only fills where a taker SOLD the favour
 from __future__ import annotations
 
 import math
+import re
 
 import numpy as np
 import pandas as pd
 
 YEAR_S = 365.0 * 86400.0
 BAR_S = 300
+
+
+STRIKE_RE = re.compile(r"above \$?([\d,]+(?:\.\d+)?)\s*([kKmM])?(?![\w])")
+_MULT = {"k": 1e3, "m": 1e6}
+
+
+def parse_strike(question: str) -> float | None:
+    """Strike of an "above" question: "$112,000", "112,000", "$112K" (thousands) or "$1.2M" (millions)."""
+    m = STRIKE_RE.search(str(question))
+    if not m:
+        return None
+    return float(m.group(1).replace(",", "")) * _MULT.get((m.group(2) or "").lower(), 1.0)
 
 
 # ------------------------------------------------------------------------------------------------- normal CDF

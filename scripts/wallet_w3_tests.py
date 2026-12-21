@@ -48,6 +48,7 @@ import pandas as pd
 
 from pmresearch.backtest.models import FeeModel, market_family
 from pmresearch.config import load_config
+from pmresearch.ladder_model import parse_strike
 from pmresearch.market_calibration import wilson_lower
 
 FAV_BANDS = [0.5, 0.7, 0.8, 0.85, 0.9, 0.93, 0.95, 0.97, 0.99, 1.0001]
@@ -145,6 +146,7 @@ FMT = {"avg_price": "{:.3f}", "win_rate": "{:.3f}", "fee_c": "{:.2f}", "edge_c":
 def ladder_fills(data: Path) -> pd.DataFrame:
     lm = pd.read_parquet(data / "ladder_markets.parquet")
     lm = lm[lm["winning_outcome_index"].notna()].copy()
+    lm["strike"] = lm["question"].map(parse_strike)      # re-parsed: early files missed the "K" in "$112K"
     lm["end_unix"] = pd.to_datetime(lm["end_date"], utc=True).map(lambda x: int(x.timestamp()))
     lm["fee_coef"] = np.where(lm["fees_enabled"].fillna(False), pd.to_numeric(lm["fee_rate"], errors="coerce").fillna(0), 0.0)
     t = load_tapes(data / "ladder_trades")
