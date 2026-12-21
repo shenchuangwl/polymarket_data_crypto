@@ -567,6 +567,7 @@ distinct_cps = distinct non-Polymarket counterparties in the address's own first
 | 0x38e598961dd0456a7fb2e758bd433d3e59fb8a4a | gnosis_safe_proxy | 10 | in,out | 0 | 2,000 | 1 | 1 | private (evidence) |
 | 0xf705fa045201391d9632b7f3cde06a5e24453ca7 | eoa | 8 | in,out | 0 | 2,000 | 6 | 1 | private (evidence) |
 | 0xf70eb753810c0ccea22a6948ebc3a541f04981df | gnosis_safe_proxy | 8 | in,out | 0 | 2,000 | 36 | 1 | private (evidence) |
+| 0x751a2b86cab503496efd325c8344e10159349ea1 | gnosis_safe_proxy | 8 | in,out | 0 | 2,000 | 11 | 1 | private (evidence) |
 | 0x4851a13a61c99688c68191e8e8a8755ea5b81e94 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 7 | in,out | 1.858e+06 | 4,000 | 27 | 1 | private (evidence) |
 | 0x726fd4fd2d3f3a48fcbd54d1cecdd933d207d8e7 | gnosis_safe_proxy | 7 | in,out | 0 | 2,000 | 3 | 1 | private (evidence) |
 | 0x137f248e19e679fd90ddbf041f01249f91f26689 | gnosis_safe_proxy | 7 | in,out | 0 | 2,000 | 6 | 1 | private (evidence) |
@@ -575,6 +576,8 @@ distinct_cps = distinct non-Polymarket counterparties in the address's own first
 | 0x8888a4f8c8d3834482d77405530d7f5428a40b39 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 5 | in,out | 0 | 2,000 | 1 | 1 | private (evidence) |
 | 0xad5353afe30c2da57709e2704ef3ccdcf67eef24 | gnosis_safe_proxy | 5 | in,out | 0 | 2,000 | 3 | 1 | private (evidence) |
 | 0x4ee29e4e7d4c380babeae5e22e5c02400c2246e1 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 5 | in,out | 0 | 2,000 | 2 | 1 | private (evidence) |
+| 0x763c45de9a93f40a9bdfb3ad576ffe2f176225b2 | gnosis_safe_proxy | 5 | in,out | 0 | 2,000 | 8 | 1 | private (evidence) |
+| 0x60f100f5112b42e2ef89036d8b9c6877757dcb3e | gnosis_safe_proxy | 5 | in,out | 0 | 2,000 | 5 | 1 | private (evidence) |
 | 0x4660ca568e7af2181c0e3f33282b2a2a87a7f663 | eoa_7702 | 4 | out | 3.5e+05 | 24 | 8 | 1 | private (evidence) |
 | 0xc2244117af4f1632c41c97b0615134a527ab724d | eoa_7702 | 4 | out | 8e+04 | 20 | 6 | 1 | private (evidence) |
 | 0x5a218c7ad04135830a45c41aaed7294df7809318 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 4 | in,out | 0 | 2,000 | 6 | 1 | private (evidence) |
@@ -586,6 +589,7 @@ distinct_cps = distinct non-Polymarket counterparties in the address's own first
 | 0x6db983ff1cbc85249e64e6ccd101aaa613ba4ab5 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 4 | in,out | 0 | 2,000 | 4 | 1 | private (evidence) |
 | 0x5ab39ab2e6cc1c214d8cf274962d81c6136143ab | gnosis_safe_proxy | 4 | in,out | 0 | 2,000 | 4 | 1 | private (evidence) |
 | 0x277e6718cdf00f4f887d17589895ae031a337d32 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 4 | in,out | 0 | 2,000 | 40 | 1 | private (evidence) |
+| 0xd76930596edbb8c784dcc48f52140875bcd4f90c | gnosis_safe_proxy | 4 | in,out | 0 | 2,000 | 1 | 1 | private (evidence) |
 | 0x21504551452f4c4b67a1fbee6ba743a611cdba16 | gnosis_safe_proxy | 3 | in,out | 4.854e+05 | 4,000 | 3 | 1 | private (evidence) |
 | 0x2eb5714ff6f20f5f9f7662c556dbef5e1c9bf4d4 | gnosis_safe_proxy | 3 | in,out | 3.65e+05 | 4,000 | 7 | 1 | private (evidence) |
 | 0x6af52598ec28938870dcda398c0f7e05441a42ce | gnosis_safe_proxy | 3 | in,out | 6.351e+05 | 4,000 | 5 | 1 | private (evidence) |
@@ -603,6 +607,7 @@ distinct_cps = distinct non-Polymarket counterparties in the address's own first
 | 0xdb02411775c7e9f3b9ba7a7aa562e932d42e0f88 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 3 | in | 0 | 2,000 | 1 | 1 | private (evidence) |
 | 0x852eaa709e9e502489b3c3f6c967493342a9ca77 | gnosis_safe_proxy | 3 | in,out | 0 | 2,000 | 2 | 1 | private (evidence) |
 | 0xea00eecbf6ec07a75efc84767ab16bb666e867cd | erc1967_beacon_proxy | 3 | in,out | 0 | 330 | 15 | 3 | private (evidence) |
+| 0xf3fa9ee9aa64874e186ef723ed3dadb9fd756a9e | gnosis_safe_proxy | 3 | in,out | 0 | 2,000 | 19 | 3 | private (evidence) |
 | 0x2ebb8893c4f9eb68f4a634b9146e76d99f4925b9 | eoa_7702 | 2 | out | 2.806e+04 | 8 | 4 | 1 | private (evidence) |
 | 0x35385f3ef6c95f83fc18aae11462d3726950eac8 | gnosis_safe_proxy | 2 | in,out | 6.737e+05 | 4,000 | 8 | 1 | private (evidence) |
 | 0x51729bf1b339d1c55216a01b087684e4e565ac35 | gnosis_safe_proxy | 2 | in,out | 3.291e+05 | 4,000 | 7 | 1 | private (evidence) |
@@ -644,6 +649,10 @@ distinct_cps = distinct non-Polymarket counterparties in the address's own first
 | 0x9e98bffe91eb110ee744939cc207ba31c920dade |  | 2 | in | 0 | 2,000 | 3 | 1 | private (evidence) |
 | 0x2b7fcb1be706d3fb4b254ac70d52b0368c961cb6 |  | 2 | in | 0 | 2,000 | 3 | 1 | private (evidence) |
 | 0x58c82d3f75c03101c304d1e5bb7fcb31a438e4ed |  | 2 | in | 0 | 2,000 | 21 | 2 | private (evidence) |
+| 0x45bc74efa620b45c02308acaecdff1f7c06f978b | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 2 | in,out | 0 | 2,000 | 5 | 1 | private (evidence) |
+| 0x68aa4527e5cfbd1d19ef5f593afcee159e8eea5e | gnosis_safe_proxy | 2 | in,out | 0 | 2,000 | 6 | 1 | private (evidence) |
+| 0x72a0d79b4325638bc2bcfc9a2b8a380c2d81c059 | eoa | 2 | in | 0 | 2,000 | 21 | 4 | private (evidence) |
+| 0xbace5a5a9e309d69164dc81788d353fed8d43429 | gnosis_safe_proxy | 2 | in,out | 0 | 2,000 | 13 | 1 | private (evidence) |
 | 0x4cd00e387622c35bddb9b4c962c136462338bc31 | contract | 23 | out | 1.153e+07 | 4,000 | 919 | 1 | public (not evidence) |
 | 0xf70da97812cb96acdf810712aa562db8dfa3dbef | eoa | 23 | in,out | 3.664e+06 | 4,000 | 857 | 1 | public (not evidence) |
 | 0xc288480574783bd7615170660d71753378159c47 | eoa_7702 | 20 | in | 1.398e+04 | 2,146 | 888 | 200 | public (not evidence) |
@@ -661,12 +670,18 @@ distinct_cps = distinct non-Polymarket counterparties in the address's own first
 | 0x2c2795ea295d5eb51f9121b728ed2ea4e936a709 | eoa | 8 | in | 2,947 | 1,037 | 1,003 | 400 | public (not evidence) |
 | 0xc536633ff12ee52e280b2af2594031060c5aaf41 | eoa_7702 | 7 | in | 117.5 | 1,037 | 568 | 200 | public (not evidence) |
 | 0x45e1535c178dcafb136aec8b7058f2129b695934 | erc1967_proxy | 6 | in,out | 0 | 2,000 | 47 | 2 | public (not evidence) |
+| 0x01299eda022e674a25366999bd4444c7715ef939 | erc1967_beacon_proxy | 6 | in,out | 0 | 1,703 | 138 | 7 | public (not evidence) |
 | 0xd04e0676ea998bb7d5ef405960edd9b273cb41b8 | erc1967_beacon_proxy | 4 | in,out | 0 | 2,000 | 369 | 4 | public (not evidence) |
+| 0x1465b79bff7992bc703e1aafb3683b1089647072 | gnosis_safe_proxy | 4 | in,out | 0 | 2,000 | 442 | 2 | public (not evidence) |
 | 0x0af037c59ede5b3b2a6625f23923057d8296d425 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 3 | in,out | 7.508e+05 | 2,821 | 213 | 3 | public (not evidence) |
 | 0xee7ae85f2fe2239e27d9c1e23fffe168d63b4055 | erc1967_proxy | 3 | in | 3.35e+05 | 4,000 | 3,305 | 6 | public (not evidence) |
 | 0xdfa633fc711f49b6ede7d86a23a5322d1822779a | erc1967_beacon_proxy | 3 | in,out | 0 | 2,000 | 48 | 3 | public (not evidence) |
 | 0xab155a20ff29debee4128e9dd1ea6ab8541c46e5 | erc1967_proxy | 3 | in,out | 0 | 2,000 | 80 | 4 | public (not evidence) |
 | 0x55e2436d747835c7e40b0c6cf92f632bf1215fc9 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 3 | in,out | 0 | 2,000 | 43 | 2 | public (not evidence) |
+| 0xe01069845e5f21c1cd1b438087f5badb24f65147 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 3 | in,out | 0 | 2,000 | 171 | 2 | public (not evidence) |
+| 0xd4f5ccac4ab4c1280b0d6c28549792216efdb743 | erc1967_beacon_proxy | 3 | in,out | 0 | 1,988 | 342 | 12 | public (not evidence) |
+| 0x4aa5fe70f2df68965cfa273a28058bb0d56fedac | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 3 | in,out | 0 | 1,137 | 66 | 3 | public (not evidence) |
+| 0xd800d6f7b67ba44fd88d098fea9277a0cdcfc256 | gnosis_safe_proxy | 3 | in,out | 0 | 2,000 | 170 | 4 | public (not evidence) |
 | 0x1510565e93c9729410b6e41088e014e312fd8829 | eoa | 2 | in | 1.677e+04 | 2,094 | 734 | 400 | public (not evidence) |
 | 0x760dce7ea6e8ba224bffbeb8a7ff4dd1ef122bff | eoa | 2 | in | 9.5e+04 | 4,000 | 2,960 | 1 | public (not evidence) |
 | 0x8a80356b6304a08c24da30b0cf0d85b6907824ee | eoa | 2 | in | 8,902 | 2,008 | 1,883 | 400 | public (not evidence) |
@@ -695,6 +710,11 @@ distinct_cps = distinct non-Polymarket counterparties in the address's own first
 | 0xc28908d7b87d8bdd7e53afe4a64016a06dda04f1 |  | 2 | in | 0 | 2,000 | 175 | 2 | public (not evidence) |
 | 0xdfa4f0f95d4a04f2311ccc1ea6fbfdd0acc460d6 |  | 2 | in | 0 | 1,353 | 52 | 2 | public (not evidence) |
 | 0xe1ba8c37188622922198949a3efbadcd2b9fc53e |  | 2 | in | 0 | 1,438 | 61 | 3 | public (not evidence) |
+| 0xa78342da292ad314cc972863818f414723330a48 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 2 | in,out | 0 | 1,904 | 90 | 3 | public (not evidence) |
+| 0xce835747e39bf987de4c04052b1677e6633e5b97 | eip1167_proxy:0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f | 2 | in,out | 0 | 2,000 | 222 | 6 | public (not evidence) |
+| 0x7e5972bfc25819775ee5a9d4f191919375487b8b | erc1967_proxy | 2 | in | 0 | 2,000 | 63 | 4 | public (not evidence) |
+| 0xede186f37ead91aa618cf8101db2bfe6b6c57dd1 | gnosis_safe_proxy | 2 | in,out | 0 | 1,999 | 132 | 1 | public (not evidence) |
+| 0xcdf82242c9984bd8d274085ab54165633c54b8ea | gnosis_safe_proxy | 2 | in | 0 | 2,000 | 180 | 1 | public (not evidence) |
 
 
 ## Table 15. Addresses quoted in the report: kind, owner and collateral transfers (archived lookups)
@@ -796,7 +816,6 @@ Settlement flow = a collateral transfer between the wallet and CTF, the NegRiskA
 | stonksgoup | cache | 904 | 904 | 0 | 0 | 40 | 40/40 | 2.088e-10 | 0 | 6.887e+06 | 6.011e+06 | 7,000 | 0 | 0 | 0 | 0 |
 | 0x6e1d5040 | cache | 1722 | 1718 | 4 | 0 | 0 | 40/40 | 5.589e-10 | 0 | 2.276e+07 | 1.246e+07 | 0 | 0 | 0 | 0 | 0 |
 | Circus-995 | cache | 7154 | 7154 | 0 | 0 | 16 | 40/40 | 1.526e-10 | 0 | 1.409e+07 | 1.809e+06 | 0 | 0 | 0 | 0 | 0 |
-| easyclap | cache | 10896 | 10874 | 22 | 0 | 420 | 40/40 | 2.909e-10 | 0 | 8.19e+06 | 1.173e+07 | 0 | 0 | 0 | 0 | 0 |
 | 0xde17f714 | cache | 433 | 433 | 0 | 0 | 0 | 40/40 | 2.967e-10 | 0 | 1.668e+07 | 7.591e+06 | 0 | 0 | 0 | 0 | 0 |
 | HaileyWelch | cache | 4503 | 4492 | 11 | 0 | 181 | 40/40 | 4.323e-10 | 0 | 1.374e+07 | 1.534e+07 | 0 | 0 | 0 | 0 | 0 |
 | kingofcoinflips | cache | 13772 | 13751 | 21 | 0 | 367 | 40/40 | 4.522e-10 | 0 | 1.275e+07 | 1.732e+07 | 0 | 0 | 0 | 0 | 0 |
@@ -806,7 +825,6 @@ Settlement flow = a collateral transfer between the wallet and CTF, the NegRiskA
 | KimballDavies | cache | 4 | 2 | 2 | 0 | 0 | 2/2 | 5.821e-11 | 0 | 0 | 5.135e+05 | 0 | 0 | 0 | 0 | 0 |
 | brockthebaby | cache | 1067 | 1067 | 0 | 0 | 91 | 40/40 | 2.49e-10 | 0 | 1.752e+07 | 4.464e+06 | 0 | 0 | 0 | 0 | 0 |
 | A1d29 | cache | 9 | 9 | 0 | 0 | 0 | 9/9 | 0 | 1.92e+06 | 0 | 1.94e+06 | 0 | 0 | 0 | 0 | 0 |
-| easypredict | cache | 9288 | 9277 | 11 | 0 | 279 | 40/40 | 2.676e-10 | 0 | 9.15e+06 | 1.261e+07 | 0 | 0 | 0 | 0 | 0 |
 | 0x6f2628a8 | cache | 607 | 607 | 0 | 0 | 10 | 40/40 | 5.89e-10 | 3e+05 | 1.752e+07 | 4.303e+06 | 0 | 0 | 0 | 0 | 0 |
 | 0x01542a21 | cache | 561 | 561 | 0 | 0 | 5 | 40/40 | 5.93e-10 | 0 | 2.288e+07 | 5.261e+06 | 1.084e+04 | 0 | 0 | 0 | 0 |
 | 0x1461cc6e | cache | 563 | 563 | 0 | 0 | 5 | 40/40 | 3.794e-10 | 0 | 1.836e+07 | 5.834e+06 | 2.322e+04 | 0 | 0 | 0 | 0 |
@@ -816,11 +834,9 @@ Settlement flow = a collateral transfer between the wallet and CTF, the NegRiskA
 | 0xb85e5c96 | cache | 470 | 470 | 0 | 0 | 17 | 40/40 | 2.24e-10 | 0 | 9.033e+06 | 1.868e+06 | 8,350 | 0 | 0 | 0 | 0 |
 | stingo43 | cache | 2282 | 2280 | 2 | 0 | 604 | 40/40 | 7.816e-13 | 0 | 0 | 2.423e+06 | 0 | 0 | 0 | 0 | 0 |
 | retokloreretpo | cache | 96 | 65 | 31 | 0 | 148 | 40/40 | 0 | 0 | 284.3 | 2.278e+05 | 0 | 0 | 0 | 0 | 0 |
-| getbipped | cache | 11169 | 11147 | 22 | 0 | 262 | 40/40 | 2.122e-10 | 0 | 1.243e+07 | 6.156e+06 | 752.7 | 0 | 0 | 0 | 0 |
 | 0x9066aa36 | cache | 1545 | 1545 | 0 | 0 | 92 | 40/40 | 4.479e-10 | 0 | 2.239e+07 | 4.718e+06 | 0 | 0 | 0 | 0 | 0 |
 | 0x054ec2f0 | cache | 1 | 1 | 0 | 0 | 0 | 1/1 | 0 | 0 | 0 | 2.245e+05 | 0 | 0 | 0 | 0 | 0 |
 | Marketing101 | cache | 2169 | 1991 | 178 | 0 | 359 | 40/40 | 3.872e-11 | 0 | 0 | 4.26e+06 | 0 | 0 | 0 | 0 | 0 |
-| x6916Cc00AA1c3e75ECf4081DF7c | cache | 1016 | 1014 | 2 | 0 | 33 | 40/40 | 1.403e-11 | 0 | 0 | 4.218e+06 | 0 | 0 | 0 | 0 | 0 |
 | Cyclewin | cache | 18 | 7 | 11 | 0 | 0 | 7/7 | 0 | 0 | 0 | 3.652e+05 | 0 | 0 | 0 | 0 | 0 |
 | D7422D98eA0d5b6Dd942a8eEd1d2 | cache | 28 | 7 | 21 | 0 | 5 | 7/7 | 0 | 0 | 0 | 2.961e+05 | 0 | 0 | 0 | 0 | 0 |
 | AndreasSchm | cache | 187 | 126 | 61 | 0 | 36 | 40/40 | 0 | 0 | 0 | 6.902e+05 | 0 | 0 | 0 | 0 | 0 |
@@ -832,6 +848,10 @@ Settlement flow = a collateral transfer between the wallet and CTF, the NegRiskA
 | 0xbd027484 | full | 219 | 219 | 0 | 0 | 34 | 40/40 | 0 | 0 | 4.776e+05 | 2.876e+06 | 0 | 0 | 0 | 0 | 0 |
 | completion | cache | 883 | 881 | 2 | 0 | 285 | 40/40 | 9.067e-11 | 4.11e+04 | 4.61e+04 | 4.182e+06 | 4,000 | 0 | 0 | 0 | 0 |
 | elPolloLoco | cache | 1043 | 992 | 51 | 0 | 71 | 40/40 | 0 | 0 | 1.335e+05 | 3.852e+06 | 1.757e+05 | 0 | 0 | 0 | 0 |
+| x6916Cc00AA1c3e75ECf4081DF7c | cache | 1016 | 1014 | 2 | 0 | 33 | 40/40 | 1.403e-11 | 0 | 0 | 4.218e+06 | 0 | 0 | 0 | 0 | 0 |
+| easyclap | cache | 10898 | 10876 | 22 | 0 | 420 | 40/40 | 2.909e-10 | 0 | 8.193e+06 | 1.173e+07 | 0 | 0 | 0 | 0 | 0 |
+| getbipped | cache | 11171 | 11149 | 22 | 0 | 262 | 40/40 | 2.122e-10 | 0 | 1.243e+07 | 6.156e+06 | 752.7 | 0 | 0 | 0 | 0 |
+| easypredict | cache | 9290 | 9279 | 11 | 0 | 279 | 40/40 | 2.676e-10 | 0 | 9.157e+06 | 1.261e+07 | 0 | 0 | 0 | 0 | 0 |
 
 
 Unmatched transactions by receipt class (all wallets):
@@ -855,7 +875,6 @@ cash_pnl = collateral balance now + value of positions still held (Data API OPEN
 | stonksgoup | 9.231e+05 | 9.231e+05 | 9.231e+05 | 9.233e+05 | -0.02% | False | 8.556e+05 | 6.495e+05 | 1.573e+06 | 0 | 0 | 0 | 0 |
 | 0x6e1d5040 | 7.65e+05 | 7.65e+05 | 8.521e+05 | 7.658e+05 | -0.11% | True |  | 3.452e+06 | 4.217e+06 | 0.002503 | 0 | 0.56 | 8.709e+04 |
 | Circus-995 | 6.992e+05 | 6.992e+05 | 6.991e+05 | 7e+05 | -0.11% | False |  | 1.033e+06 | 1.732e+06 | -1.863e-09 | 0 | 173.9 | 72 |
-| easyclap | 8.775e+05 | 8.77e+05 | 8.965e+05 | 8.64e+05 | 1.50% | False |  | 6.961e+05 | 1.452e+06 | 8.064e+04 | 4.139e+04 | 0 | 1.947e+04 |
 | 0xde17f714 | 7.01e+05 | 7.01e+05 | 7.01e+05 | 7.018e+05 | -0.11% | False |  | 1.613e+06 | 2.314e+06 | 0 | 0 | 1.11 | 0.12 |
 | HaileyWelch | 9.892e+05 | 8.996e+05 | 9.047e+05 | 8.95e+05 | 0.51% | False |  | 1.369e+06 | 2.275e+06 | 6.613e+04 | 1.667e+04 | 0.008768 | 5,079 |
 | kingofcoinflips | 7.429e+05 | 7.413e+05 | 7.681e+05 | 7.398e+05 | 0.21% | False |  | 7.648e+05 | 1.39e+06 | 1.11e+05 | 6,708 | 9.429 | 2.68e+04 |
@@ -865,7 +884,6 @@ cash_pnl = collateral balance now + value of positions still held (Data API OPEN
 | KimballDavies | 5.431e+05 | 5.431e+05 | 5.431e+05 | 5.431e+05 | -0.00% | False |  | 1.259e+05 | 6.69e+05 | 1.164e-10 | 0 | 11 | 10 |
 | brockthebaby | 5.214e+05 | 5.214e+05 | 5.214e+05 | 5.216e+05 | -0.04% | False |  | 1.739e+06 | 2.26e+06 | 0 | 0 | 0 | 0 |
 | A1d29 | 4.89e+05 | 4.89e+05 | 4.89e+05 | 4.89e+05 | -0.00% | True |  | 5.05e+05 | 9.937e+05 | -4.657e-10 | 301.2 | 0.21 | 0 |
-| easypredict | 5.018e+05 | 5.018e+05 | 5.176e+05 | 4.961e+05 | 1.14% | False |  | 5.228e+05 | 9.58e+05 | 3.458e+04 | 3.202e+04 | 0 | 1.581e+04 |
 | 0x6f2628a8 | 4.606e+05 | 4.606e+05 | 4.606e+05 | 4.61e+05 | -0.08% | False |  | 1.57e+06 | 2.03e+06 | 0.1095 | 0 | 1.007 | 8 |
 | 0x01542a21 | 4.54e+05 | 4.54e+05 | 4.54e+05 | 4.547e+05 | -0.15% | False |  | 1.179e+06 | 1.633e+06 | 19.74 | 0 | 19.74 | 0 |
 | 0x1461cc6e | 4.481e+05 | 4.481e+05 | 4.482e+05 | 4.487e+05 | -0.12% | False |  | 2.908e+06 | 3.356e+06 | 5.588e-09 | 0 | 70.79 | 90 |
@@ -875,11 +893,9 @@ cash_pnl = collateral balance now + value of positions still held (Data API OPEN
 | 0xb85e5c96 | 4.014e+05 | 4.014e+05 | 4.014e+05 | 4.015e+05 | -0.04% | False |  | 7.748e+05 | 1.176e+06 | 0 | 0 | 0.01 | 16.61 |
 | stingo43 | 3.821e+05 | 3.821e+05 | 3.821e+05 | 3.822e+05 | -0.03% | False |  | 5.517e+04 | 4.372e+05 | 1.164e-10 | 0 | 108.9 | 200 |
 | retokloreretpo | 3.826e+05 | 3.826e+05 | 3.823e+05 | 3.838e+05 | -0.32% | False |  | 6.716e+04 | 4.498e+05 | 1.164e-10 | 0 | 1,428 | 1,080 |
-| getbipped | 4.388e+05 | 4.388e+05 | 4.584e+05 | 4.452e+05 | -1.44% | True |  | 9.297e+05 | 1.12e+06 | 5.202e+04 | 1.964e+05 | 0 | 1.961e+04 |
 | 0x9066aa36 | 3.705e+05 | 3.705e+05 | 3.706e+05 | 3.71e+05 | -0.13% | False |  | 1.854e+06 | 2.225e+06 | -1.863e-09 | 0 | 0 | 25 |
 | 0x054ec2f0 | 3.542e+05 | 3.542e+05 | 3.542e+05 | 3.542e+05 | -0.00% | False |  | 4.299e+05 | 1.5e+05 | 6.341e+05 | 0 | 1 | 0 |
 | Marketing101 | 4.943e+05 | 4.943e+05 | 4.951e+05 | 4.946e+05 | -0.05% | True |  | 1.55e+06 | 2.027e+06 | 1.72e+04 | 0 | 103.3 | 855.2 |
-| x6916Cc00AA1c3e75ECf4081DF7c | 6.069e+05 | 6.056e+05 | 4.411e+05 | 5.863e+05 | 3.28% | True |  | 5.984e+04 | 1e+05 | 1.207e+05 | 4.46e+05 | 1.73e+05 | 8,539 |
 | Cyclewin | 3.403e+05 | 3.403e+05 | 3.403e+05 | 3.397e+05 | 0.16% | False |  | 3.995e+04 | 3.001e+05 | 6.561e+04 | 1.453e+04 | 0 | 0 |
 | D7422D98eA0d5b6Dd942a8eEd1d2 | 1.852e+05 | 1.852e+05 | 1.851e+05 | 1.852e+05 | -0.03% | False |  | 1.264e+05 | 3.116e+05 | 0.8051 | 0 | 142.5 | 123.6 |
 | AndreasSchm | 1.703e+05 | 1.703e+05 | 1.818e+05 | 1.699e+05 | 0.21% | False |  | 4.417e+05 | 5.878e+05 | 1.117e+04 | 1.304e+04 | 36.54 | 1.158e+04 |
@@ -888,7 +904,11 @@ cash_pnl = collateral balance now + value of positions still held (Data API OPEN
 | 0xd69be738 | 2.459e+05 | 2.459e+05 | 2.457e+05 | 3.56e+05 | -30.91% | False | 7.821e+05 | 1.513e+06 | 1.759e+06 | 0.1 | 0 | 286.1 | 20 |
 | 0xbd027484 | 4.936e+05 | 4.936e+05 | 4.936e+05 | 4.001e+05 | 23.39% | False | 6.809e+05 | 2.779e+06 | 3.272e+06 | 3.999e-06 | 0 | 0.006305 | 0 |
 | completion | 5.395e+05 | 5.395e+05 | 5.393e+05 | 5.395e+05 | -0.01% | False |  | 7.774e+05 | 1.288e+06 | 427 | 2.841e+04 | 151.1 | 15 |
-| elPolloLoco | 5.983e+05 | 5.937e+05 | 5.841e+05 | 5.674e+05 | 4.64% | False |  | 5.051e+06 | 5.537e+06 | 10.72 | 1.117e+05 | 1.058e+04 | 931 |
+| elPolloLoco | 5.984e+05 | 5.939e+05 | 5.842e+05 | 5.678e+05 | 4.60% | False |  | 5.051e+06 | 5.537e+06 | 10.72 | 1.118e+05 | 1.058e+04 | 931 |
+| x6916Cc00AA1c3e75ECf4081DF7c | 6.066e+05 | 6.053e+05 | 4.408e+05 | 5.861e+05 | 3.28% | True |  | 5.984e+04 | 1e+05 | 1.046e+05 | 4.619e+05 | 1.731e+05 | 8,539 |
+| easyclap | 8.785e+05 | 8.78e+05 | 8.975e+05 | 8.652e+05 | 1.48% | False |  | 6.961e+05 | 1.452e+06 | 6.724e+04 | 5.579e+04 | 0 | 1.947e+04 |
+| getbipped | 4.382e+05 | 4.382e+05 | 4.578e+05 | 4.443e+05 | -1.37% | True |  | 9.297e+05 | 1.12e+06 | 5.072e+04 | 1.972e+05 | 0 | 1.961e+04 |
+| easypredict | 5.017e+05 | 5.017e+05 | 5.175e+05 | 4.96e+05 | 1.14% | False |  | 5.228e+05 | 9.58e+05 | 4.063e+04 | 2.586e+04 | 0 | 1.581e+04 |
 
 
 Table 17b. Income, Disperse and bridge deposits, held-position duplicates and snapshot blocks. held_positions_undeduplicated = the sum over the three status queries as computed before the fix. deposits_via_bridge = USDC.e minted to the wallet by the zero address (Polygon PoS bridge); only elPolloLoco has one in any transfer cache, rows from runs before the column existed show 0.
@@ -903,7 +923,6 @@ Table 17b. Income, Disperse and bridge deposits, held-position duplicates and sn
 | stonksgoup | 1,735 | 1,735 | 1,735 | 17.2 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.622e+07 | 9.939e+07 |
 | 0x6e1d5040 | 5.355e+04 | 5.355e+04 | 5.355e+04 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 50 | 9.003e+07 | 8.904e+07 |
 | Circus-995 | 1,518 | 1,518 | 1,518 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.058e+07 | 6.978e+07 |
-| easyclap | 2.537e+04 | 2.537e+04 | 2.537e+04 | 462.9 | 0 | 0 | 3e+05 | 0 | 4.139e+04 | 4.139e+04 | 50 | 9.94e+07 | 9.94e+07 |
 | 0xde17f714 | 4,061 | 4,061 | 4,061 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.518e+07 | 8.52e+07 |
 | HaileyWelch | 9,908 | 9,908 | 9,908 | 8.96e+04 | 0 | 0 | 1.3e+05 | 0 | 1.667e+04 | 1.667e+04 | 50 | 9.94e+07 | 9.94e+07 |
 | kingofcoinflips | 4.033e+04 | 4.033e+04 | 4.033e+04 | 1,565 | 0 | 0 | 3.4e+05 | 0 | 6,708 | 6,708 | 50 | 9.94e+07 | 9.94e+07 |
@@ -913,7 +932,6 @@ Table 17b. Income, Disperse and bridge deposits, held-position duplicates and sn
 | KimballDavies | 27.27 | 27.27 | 27.27 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.757e+07 | 7.981e+07 |
 | brockthebaby | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.733e+07 | 7.735e+07 |
 | A1d29 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 602.5 | 301.2 | 500 | 8.428e+07 | 8.377e+07 |
-| easypredict | 1.449e+04 | 1.449e+04 | 1.449e+04 | 0 | 0 | 0 | 5e+04 | 0 | 3.202e+04 | 3.202e+04 | 50 | 9.94e+07 | 9.94e+07 |
 | 0x6f2628a8 | 1.37 | 1.37 | 1.37 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.122e+07 | 8.123e+07 |
 | 0x01542a21 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.415e+07 | 8.261e+07 |
 | 0x1461cc6e | 9.38 | 9.38 | 9.38 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.39e+07 | 8.39e+07 |
@@ -923,11 +941,9 @@ Table 17b. Income, Disperse and bridge deposits, held-position duplicates and sn
 | 0xb85e5c96 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.002e+07 | 8.002e+07 |
 | stingo43 | 1,116 | 1,116 | 1,116 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 9.194e+07 | 9.937e+07 |
 | retokloreretpo | 2,967 | 2,967 | 2,967 | 0 | 0 | 0 | 3.022e+04 | 0 | 0 | 0 | 50 | 9.482e+07 | 9.935e+07 |
-| getbipped | 5.142e+04 | 5.142e+04 | 5.141e+04 | 0 | 0 | 0 | 3.3e+05 | 0 | 1.964e+05 | 1.964e+05 | 50 | 9.94e+07 | 9.94e+07 |
 | 0x9066aa36 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.911e+07 | 7.873e+07 |
 | 0x054ec2f0 | 0.1694 | 0.1694 | 0.1694 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.352e+07 | 8.356e+07 |
 | Marketing101 | 1.461e+05 | 1.461e+05 | 1.461e+05 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 9.782e+07 | 9.94e+07 |
-| x6916Cc00AA1c3e75ECf4081DF7c | 6.221e+04 | 6.221e+04 | 6.218e+04 | 1,285 | 21.25 | 0 | 0 | 0 | 5.376e+05 | 4.46e+05 | 50 | 9.94e+07 | 9.94e+07 |
 | Cyclewin | 872.8 | 872.8 | 872.8 | 0 | 0 | 0 | 3.995e+04 | 0 | 1.453e+04 | 1.453e+04 | 500 | 9.94e+07 | 9.94e+07 |
 | D7422D98eA0d5b6Dd942a8eEd1d2 | 986.4 | 986.4 | 986.4 | 0 | 0 | 0 | 2.337e+04 | 0 | 0 | 0 | 50 | 9.897e+07 | 9.94e+07 |
 | AndreasSchm | 1,181 | 1,181 | 1,179 | 0 | 0 | 0 | 4.276e+05 | 0 | 1.304e+04 | 1.304e+04 | 50 | 9.94e+07 | 9.94e+07 |
@@ -936,7 +952,11 @@ Table 17b. Income, Disperse and bridge deposits, held-position duplicates and sn
 | 0xd69be738 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.948e+07 | 7.132e+07 |
 | 0xbd027484 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.306e+07 | 7.306e+07 |
 | completion | 1.384e+04 | 1.389e+04 | 1.389e+04 | 0 | 0 | 0 | 0 | 0 | 2.996e+04 | 2.841e+04 | 500 | 9.94e+07 | 9.94e+07 |
-| elPolloLoco | 1.522e+05 | 1.522e+05 | 1.522e+05 | 4,489 | 12.42 | 0 | 0 | 2,401 | 1.126e+05 | 1.117e+05 | 50 | 9.94e+07 | 9.94e+07 |
+| elPolloLoco | 1.522e+05 | 1.522e+05 | 1.522e+05 | 4,489 | 12.42 | 0 | 0 | 2,401 | 1.711e+05 | 1.118e+05 | 50 | 9.94e+07 | 9.941e+07 |
+| x6916Cc00AA1c3e75ECf4081DF7c | 6.222e+04 | 6.222e+04 | 6.222e+04 | 1,285 | 34.15 | 0 | 0 | 0 | 5.61e+05 | 4.619e+05 | 50 | 9.941e+07 | 9.941e+07 |
+| easyclap | 2.537e+04 | 2.537e+04 | 2.537e+04 | 462.9 | 0 | 0 | 3e+05 | 0 | 5.579e+04 | 5.579e+04 | 50 | 9.941e+07 | 9.941e+07 |
+| getbipped | 5.142e+04 | 5.142e+04 | 5.142e+04 | 0 | 0 | 0 | 3.3e+05 | 0 | 1.972e+05 | 1.972e+05 | 50 | 9.941e+07 | 9.941e+07 |
+| easypredict | 1.449e+04 | 1.449e+04 | 1.449e+04 | 0 | 0 | 0 | 5e+04 | 0 | 2.586e+04 | 2.586e+04 | 50 | 9.941e+07 | 9.941e+07 |
 
 
 Tier A (38), official basis: within 1% 33, within 2% 36, within 5% 38, median absolute gap 0.11%. Same wallets with unclassified transfers counted as deposits / withdrawals instead: within 1% 27, within 2% 30, within 5% 35, median absolute gap 0.12%. All 42 rows incl. the wallets W1 excluded: within 1% 33, within 2% 36, within 5% 38, median absolute gap 0.11%. Held positions are valued with the Data API, so this is not fully independent of the official numbers.
@@ -1106,10 +1126,10 @@ scripts/wallet_chain_carry.py --scan: every ERC-1155 leg of the CTF / V3 positio
 | name | legs_in | truncated_in | legs_out | truncated_out | legs_with_counterparties | activity_hashes | activity_truncated | legs_without_activity_row | txs_without_activity_row | counterparties_without_activity_row |
 |---|---|---|---|---|---|---|---|---|---|---|
 | elPolloLoco | 37454 | False | 76101 | False | 3010 | 109820 | False | 13 | 13 | 1 |
-| x6916Cc00AA1c3e75ECf4081DF7c | 242843 | False | 247195 | False | 36192 | 475857 | False | 0 | 0 | 0 |
+| x6916Cc00AA1c3e75ECf4081DF7c | 242843 | False | 247195 | False | 36192 | 475874 | False | 0 | 0 | 0 |
 | easyclap | 91083 | False | 28687 | False | 4516 | 92549 | False | 0 | 0 | 0 |
-| getbipped | 74769 | False | 28592 | False | 4930 | 81148 | False | 0 | 0 | 0 |
-| easypredict | 128956 | False | 27151 | False | 4124 | 125611 | False | 0 | 0 | 0 |
+| getbipped | 74769 | False | 28592 | False | 4930 | 81150 | False | 0 | 0 | 0 |
+| easypredict | 128956 | False | 27151 | False | 4124 | 125613 | False | 0 | 0 | 0 |
 
 
 Legs without an activity row, by receipt class:
@@ -1123,51 +1143,49 @@ Plain transfers by counterparty (largest carried cost first; at most 15 per wall
 
 | scanned | direction | cp | txs | tokens | shares | first | last | post_close_legs | avg_missing_legs | carry_value | payout_value |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| elPolloLoco | in | 0xa4a6fcb5df72529d4a16cf091964d1cf50ccdaa2 | 13 | 13 | 2.659e+04 | 2023-07-17 | 2023-07-17 | 3 | 3 | 9,894 | 1,361 |
+| elPolloLoco | in | 0xa4a6fcb5df72529d4a16cf091964d1cf50ccdaa2 | 13 | 13 | 2.659e+04 | 2023-07-17 | 2023-07-17 | 3 | 0 | 9,894 | 1,361 |
 
 
 Per wallet (same rule and columns as Table 21):
 
 | name | carry_in_pre | carry_out_pre | payout_in_post | payout_out_post | predicted_cash_minus_official | cash_pnl_official_basis | official_economic_pnl | cash_minus_official | residual |
 |---|---|---|---|---|---|---|---|---|---|
-| elPolloLoco | 9,894 | 0 | 662.3 | 0 | 1.056e+04 | 5.937e+05 | 5.674e+05 | 2.632e+04 | 1.576e+04 |
+| elPolloLoco | 9,894 | 0 | 662.3 | 0 | 1.056e+04 | 5.939e+05 | 5.678e+05 | 2.61e+04 | 1.554e+04 |
 
 
 ## Table 23. Where cash and official part, market by market (scripts/wallet_chain_markets.py)
 
-ledger per condition = signed USDC of the wallet's Data API activity rows (trades, splits, merges, redemptions, conversions) + the value still held; official per condition = realized + unrealized of its /v2/positions rows. cash - official = chain_minus_ledger (activity vs on-chain cash) + diff_sum (ledger vs official positions) + positions_minus_user_stats (positions vs /v2/user-stats) + small income and snapshot differences. diff_sum is split by cause: missing_in_official = traded markets where no official position row has any bought shares; share_mismatch = markets without splits or merges, in events without conversions, where a token's official total_size differs from the shares bought in the activity rows; other = the rest (conversions move PnL between the markets of one event, so only event or wallet sums are meaningful there).
+ledger per condition = signed USDC of the wallet's Data API activity rows (trades, splits, merges, redemptions, conversions) + the value still held + the activity gaps found against the chain in that market: trades on chain with no activity row (receipt holds an OrderFilled of the wallet; activity_missing_trades = count / USD) and per-transaction amount differences (e.g. fees not deducted in the activity amount; activity_amount_diff_usd). official per condition = realized + unrealized of its /v2/positions rows (read together with /v2/user-stats). cash - official = chain_minus_ledger (what is left between chain cash and the corrected ledger: gaps that cannot be put on one market, flows read at different times) + diff_sum + positions_minus_user_stats. diff_sum by cause (USD and number of markets): no_official_rows = traded, no official position row; official_zero_shares = rows exist but no bought shares (e.g. tokens received by plain transfer); share_mismatch = no split, merge or conversion, a token's official total_size differs from the shares bought and |diff| >= 50; diff_other = the rest, including events with conversions (only event or wallet sums are meaningful there). Markets in an event with a conversion are never put in the first three causes. The chain cash comes from the cash_pnl run just before; the official numbers were read minutes later.
 
-| name | chain_cash_official_basis | user_stats_economic_pnl | cash_minus_official | chain_minus_ledger | diff_sum | diff_missing_in_official | conditions_missing_in_official | diff_share_mismatch | conditions_share_mismatch | diff_other | positions_minus_user_stats | activity_rows | conditions |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| elPolloLoco | 5.937e+05 | 5.674e+05 | 2.632e+04 | -7,041 | -4,365 | 1.12e+04 | 8 | 1,562 | 7 | -1.713e+04 | 3.773e+04 | 110274 | 4426 |
-| x6916Cc00AA1c3e75ECf4081DF7c | 6.056e+05 | 5.864e+05 | 1.913e+04 | -1,024 | 2.052e+04 | 1,137 | 4 | 1.839e+04 | 16 | 992.5 | -365.5 | 483775 | 3579 |
-| easyclap | 8.77e+05 | 8.652e+05 | 1.183e+04 | -445.1 | 1.303e+04 | 1.014e+04 | 2 | -28.75 | 49 | 2,919 | -752.4 | 97415 | 4023 |
-| getbipped | 4.388e+05 | 4.449e+05 | -6,168 | 839 | -6,538 | -3,993 | 6 | 1,489 | 33 | -4,034 | -469.4 | 84864 | 3024 |
-| easypredict | 5.018e+05 | 4.961e+05 | 5,723 | -3,618 | 9,408 | 9,428 | 1 | -0.3859 | 26 | -19.69 | -67.66 | 130785 | 3557 |
+| name | chain_cash_official_basis | user_stats_economic_pnl | cash_minus_official | chain_minus_ledger | diff_sum | no_official_rows | official_zero_shares | share_mismatch | diff_other | positions_minus_user_stats | activity_missing_trades_n_usd | activity_amount_diff_usd |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| elPolloLoco | 5.939e+05 | 5.678e+05 | 2.61e+04 | -353.8 | -1.096e+04 | 1,299 (3) | 9,896 (5) | 0 (0) | -2.216e+04 | 3.741e+04 | 4 / -1,421 | -5,174 |
+| x6916Cc00AA1c3e75ECf4081DF7c | 6.053e+05 | 5.861e+05 | 1.923e+04 | 32.4 | 1.927e+04 | 1,137 (4) | 0 (0) | 18,596 (8) | -466.7 | -71.33 | 51 / -1,383 | 135.9 |
+| easyclap | 8.78e+05 | 8.652e+05 | 1.283e+04 | 6.135 | 1.303e+04 | 10,140 (1) | -3 (1) | 0 (0) | 2,893 | -204 | 0 / 0 | 2.897 |
+| getbipped | 4.382e+05 | 4.443e+05 | -6,103 | 73.66 | -6,537 | 181 (3) | -4,174 (3) | 1,442 (1) | -3,986 | 360.4 | 0 / 0 | 1.2 |
+| easypredict | 5.017e+05 | 4.96e+05 | 5,663 | -2.175 | 5,668 | 9,428 (1) | 0 (0) | 0 (0) | -3,760 | -2.832 | 31 / -3,871 | 131.1 |
 
 
-Largest markets of the two named causes (at most 4 per wallet):
+Largest markets of the named causes (at most 5 per wallet):
 
-| name | cause | condition | title | ledger | official | diff |
-|---|---|---|---|---|---|---|
-| getbipped | missing_in_official | 0x6471a549a2 | Will Ethereum dip to $1,900 on August 9? | -2,128 | 0 | -2,128 |
-| getbipped | missing_in_official | 0x0cb56c72eb | Will Ethereum reach $1,950 on August 9? | -2,045 | 0 | -2,045 |
-| getbipped | share_mismatch | 0xfeed925252 | Will Ethereum reach $2,550 on August 24? | 1,443 | 0.9424 | 1,442 |
-| getbipped | missing_in_official | 0xb4b32f0ded |  | 90.83 | 0 | 90.83 |
-| easypredict | missing_in_official | 0xfa732327ce |  | 9,428 | 0 | 9,428 |
-| easypredict | share_mismatch | 0x0047decf5a | Will the price of Bitcoin be above $68,000 on April 14? | -522.6 | -522.5 | -0.09502 |
-| easypredict | share_mismatch | 0x9284331090 | Will the price of Bitcoin be above $62,000 on April 12? | -500.5 | -500.4 | -0.04489 |
-| easypredict | share_mismatch | 0xf82265e310 | Will the price of Bitcoin be above $72,000 on April 27? | -667.5 | -667.5 | -0.03116 |
-| x6916Cc00AA1c3e75ECf4081DF7c | share_mismatch | 0x024b68f77b | Will Bitcoin dip to $45,000 by December 31, 2026? | 7,670 | -7,326 | 1.5e+04 |
-| x6916Cc00AA1c3e75ECf4081DF7c | share_mismatch | 0xce3c54c3e7 | Will Bitcoin dip to $50,000 by December 31, 2026? | 8,626 | 5,903 | 2,723 |
-| x6916Cc00AA1c3e75ECf4081DF7c | share_mismatch | 0xacec7e5b90 | Will Bitcoin reach $95,000 by December 31, 2026? | -2,870 | -3,789 | 919.1 |
-| x6916Cc00AA1c3e75ECf4081DF7c | missing_in_official | 0x806963fb1a |  | 652.1 | 0 | 652.1 |
-| easyclap | missing_in_official | 0x9ee56eae70 |  | 1.014e+04 | 0 | 1.014e+04 |
-| easyclap | share_mismatch | 0x3181deec03 | Will the price of Bitcoin be above $68,000 on August 14? | -14.08 | -0.2672 | -13.82 |
-| easyclap | share_mismatch | 0xf62bacfb85 | Will the price of Bitcoin be above $68,000 on August 16? | -26.68 | -15.51 | -11.17 |
-| easyclap | missing_in_official | 0x0995cf935a | Will the price of Bitcoin be above $68,000 on August 15? | -3.407 | 0 | -3.407 |
-| elPolloLoco | missing_in_official | 0x397395ad3f | Will Kane sign for Real Madrid? | 200 | -4,331 | 4,531 |
-| elPolloLoco | missing_in_official | 0x41190eb933 | [Single Market] Will Donald J. Trump win the U.S. 2024 Republican presidential nomination? | 2,555 | -1,877 | 4,432 |
-| elPolloLoco | share_mismatch | 0xcc2d381f3b | LoL: Oh My God vs Ultra Prime - Game 2 Winner | 2,588 | 1,162 | 1,426 |
-| elPolloLoco | missing_in_official | 0x510346acfc | Will Mbappé leave PSG? | 759.6 | 15.7 | 743.9 |
+| name | cause | condition | title | ledger | official | diff | activity_gap |
+|---|---|---|---|---|---|---|---|
+| getbipped | official_zero_shares | 0x6471a549a2 | Will Ethereum dip to $1,900 on August 9? | -2,128 | 0 | -2,128 | 0 |
+| getbipped | official_zero_shares | 0x0cb56c72eb | Will Ethereum reach $1,950 on August 9? | -2,045 | 0 | -2,045 | 0 |
+| getbipped | share_mismatch | 0xfeed925252 | Will Ethereum reach $2,550 on August 24? | 1,443 | 0.9424 | 1,442 | 0 |
+| getbipped | no_official_rows | 0xb4b32f0ded | Will Ethereum reach $2,000 on August 7? | 90.83 | 0 | 90.83 | 0 |
+| getbipped | no_official_rows | 0xf0e034accd | Will Ethereum reach $3,000 August 24-30? | 87.91 | 0 | 87.91 | 0 |
+| easypredict | no_official_rows | 0xfa732327ce | Bitcoin Up or Down on August 9? | 9,428 | 0 | 9,428 | 0 |
+| x6916Cc00AA1c3e75ECf4081DF7c | share_mismatch | 0x024b68f77b | Will Bitcoin dip to $45,000 by December 31, 2026? | 7,670 | -7,326 | 1.5e+04 | 0 |
+| x6916Cc00AA1c3e75ECf4081DF7c | share_mismatch | 0xce3c54c3e7 | Will Bitcoin dip to $50,000 by December 31, 2026? | 8,626 | 5,903 | 2,723 | 0 |
+| x6916Cc00AA1c3e75ECf4081DF7c | share_mismatch | 0xacec7e5b90 | Will Bitcoin reach $95,000 by December 31, 2026? | -2,870 | -3,789 | 919.1 | 0 |
+| x6916Cc00AA1c3e75ECf4081DF7c | no_official_rows | 0x806963fb1a | Will Bitcoin reach $120,000 by December 31, 2025? | 652.1 | 0 | 652.1 | 0 |
+| x6916Cc00AA1c3e75ECf4081DF7c | share_mismatch | 0xd713bf5d39 | Will Solana dip to $70 by December 31, 2026? | 245.9 | 697.1 | -451.2 | 0 |
+| easyclap | no_official_rows | 0x9ee56eae70 | Ethereum Up or Down on August 9? | 1.014e+04 | 0 | 1.014e+04 | 0 |
+| easyclap | official_zero_shares | 0x0995cf935a | Will the price of Bitcoin be above $68,000 on August 15? | -3.407 | 0 | -3.407 | 0 |
+| elPolloLoco | official_zero_shares | 0x397395ad3f | Will Kane sign for Real Madrid? | 200 | -4,331 | 4,531 | 0 |
+| elPolloLoco | official_zero_shares | 0x41190eb933 | [Single Market] Will Donald J. Trump win the U.S. 2024 Republican presidential nomination? | 2,555 | -1,877 | 4,432 | 0 |
+| elPolloLoco | official_zero_shares | 0x510346acfc | Will Mbappé leave PSG? | 755.9 | 15.7 | 740.2 | -3.687 |
+| elPolloLoco | no_official_rows | 0xc3c3da6604 | Will Declan Rice sign for Arsenal? | 661.3 | 0 | 661.3 | 0 |
+| elPolloLoco | no_official_rows | 0x806963fb1a | Will Bitcoin reach $120,000 by December 31, 2025? | 636.7 | 0 | 636.7 | 0 |
 

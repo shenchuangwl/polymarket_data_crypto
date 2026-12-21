@@ -460,19 +460,32 @@ def markets_tables(d: Path) -> list[str]:
         return []
     sm = pd.read_csv(d / "summary.csv")
     sm["cash_minus_official"] = sm["chain_cash_official_basis"] - sm["user_stats_economic_pnl"]
+    causes = ("no_official_rows", "official_zero_shares", "share_mismatch")
+    for k in causes:
+        if f"diff_{k}" in sm:
+            sm[k] = [f"{v:,.0f} ({int(n)})" for v, n in zip(sm[f"diff_{k}"], sm[f"conditions_{k}"])]
+    if "activity_missing_trades" in sm:
+        sm["activity_missing_trades_n_usd"] = [f"{int(n)} / {v:,.0f}" for n, v in
+                                               zip(sm["activity_missing_trades"], sm["activity_missing_trades_usd"])]
     cols = ["name", "chain_cash_official_basis", "user_stats_economic_pnl", "cash_minus_official", "chain_minus_ledger",
-            "diff_sum", "diff_missing_in_official", "conditions_missing_in_official", "diff_share_mismatch",
-            "conditions_share_mismatch", "diff_other", "positions_minus_user_stats", "activity_rows", "conditions"]
+            "diff_sum", *causes, "diff_other", "positions_minus_user_stats", "activity_missing_trades_n_usd",
+            "activity_amount_diff_usd"]
     out = ["## Table 23. Where cash and official part, market by market (scripts/wallet_chain_markets.py)", "",
            "ledger per condition = signed USDC of the wallet's Data API activity rows (trades, splits, merges, "
-           "redemptions, conversions) + the value still held; official per condition = realized + unrealized of its "
-           "/v2/positions rows. cash - official = chain_minus_ledger (activity vs on-chain cash) + diff_sum (ledger "
-           "vs official positions) + positions_minus_user_stats (positions vs /v2/user-stats) + small income and "
-           "snapshot differences. diff_sum is split by cause: missing_in_official = traded markets where no official "
-           "position row has any bought shares; share_mismatch = markets without splits or merges, in events without "
-           "conversions, where a token's official total_size differs from the shares bought in the activity rows; other = the rest "
-           "(conversions move PnL between the markets of one event, so only event or wallet sums are meaningful "
-           "there).", "", _md(sm[[c for c in cols if c in sm]]), ""]
+           "redemptions, conversions) + the value still held + the activity gaps found against the chain in that "
+           "market: trades on chain with no activity row (receipt holds an OrderFilled of the wallet; "
+           "activity_missing_trades = count / USD) and per-transaction amount differences (e.g. fees not deducted "
+           "in the activity amount; activity_amount_diff_usd). official per condition = realized + unrealized of "
+           "its /v2/positions rows (read together with /v2/user-stats). cash - official = chain_minus_ledger "
+           "(what is left between chain cash and the corrected ledger: gaps that cannot be put on one market, "
+           "flows read at different times) + diff_sum + positions_minus_user_stats. diff_sum by cause (USD and "
+           "number of markets): no_official_rows = traded, no official position row; official_zero_shares = rows "
+           "exist but no bought shares (e.g. tokens received by plain transfer); share_mismatch = no split, merge "
+           "or conversion, a token's official total_size differs from the shares bought and |diff| >= 50; "
+           "diff_other = the rest, including events with conversions (only event or wallet sums are meaningful "
+           "there). Markets in an event with a conversion are never put in the first three causes. The chain cash "
+           "comes from the cash_pnl run just before; the official numbers were read minutes later.", "",
+           _md(sm[[c for c in cols if c in sm]]), ""]
     rows = []
     for f in sorted(d.glob("*_conditions.csv")):
         m = pd.read_csv(f)
@@ -481,14 +494,15 @@ def markets_tables(d: Path) -> list[str]:
         w = f.name.split("_")[0]
         name = sm.loc[sm["wallet"] == w, "name"]
         name = name.iloc[0] if len(name) else w[:10]
-        top = m[m["cause"] != "other"].reindex(m[m["cause"] != "other"]["diff"].abs()
-                                                 .sort_values(ascending=False).index).head(4)
+        named = m[m["cause"] != "other"]
+        top = named.reindex(named["diff"].abs().sort_values(ascending=False).index).head(5)
         for _, r in top.iterrows():
             rows.append({"name": name, "cause": r["cause"], "condition": str(r["condition_id"])[:12],
-                         "title": r.get("title") if isinstance(r.get("title"), str) else "", "ledger": r["ledger"],
-                         "official": r["official"], "diff": r["diff"]})
+                         "title": r.get("title") if isinstance(r.get("title"), str) else "",
+                         "ledger": r["ledger"], "official": r["official"], "diff": r["diff"],
+                         "activity_gap": r.get("activity_gap", 0.0)})
     if rows:
-        out += ["Largest markets of the two named causes (at most 4 per wallet):", "", _md(pd.DataFrame(rows)), ""]
+        out += ["Largest markets of the named causes (at most 5 per wallet):", "", _md(pd.DataFrame(rows)), ""]
     return out
 
 

@@ -130,6 +130,8 @@ def main() -> int:
     ap.add_argument("--scan", nargs="*", default=[], help="wallets whose plain token transfers are found by a scan")
     ap.add_argument("--scan-pages", type=int, default=3000, help="ERC-1155 pages (1000 legs) per wallet and side")
     ap.add_argument("--activity-pages", type=int, default=600)
+    ap.add_argument("--activity-from", default=str(OUT / "markets" / "cache"),
+                    help="reuse <wallet>_activity.parquet from wallet_chain_markets.py when present")
     ap.add_argument("--group", nargs="*", default=[], help="name=addr1,addr2,... summed in wallets.csv")
     ap.add_argument("--cash", nargs="*", default=[str(OUT / "settlement" / "cash_pnl.csv"),
                                                     str(OUT / "settlement_groups" / "cash_pnl.csv")])
@@ -161,7 +163,12 @@ def main() -> int:
         frames = []
         for wlt in [res(x) for x in a.scan]:
             legs_w, st = scan_wallet(cr, wlt, token_contracts, skip, out / "scan", a.scan_pages)
-            act, act_trunc = activity_hashes(client, wlt, a.activity_pages)
+            cached = Path(a.activity_from) / f"{wlt}_activity.parquet"
+            if cached.exists():
+                act = set(pd.read_parquet(cached, columns=["transaction_hash"])["transaction_hash"].astype(str).str.lower())
+                act_trunc = False
+            else:
+                act, act_trunc = activity_hashes(client, wlt, a.activity_pages)
             keep = legs_w[~legs_w["tx_hash"].isin(act)].copy()
             keep["scanned"] = wlt
             st.update({"activity_hashes": len(act), "activity_truncated": act_trunc,
@@ -172,6 +179,8 @@ def main() -> int:
             frames.append(keep)
         pd.DataFrame(scan_stats).to_csv(out / "scan_stats.csv", index=False)
         legs = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+        if len(legs):      # a transfer between two scanned wallets is found twice: keep it once
+            legs = legs.drop_duplicates(["tx_hash", "token_id", "sender", "receiver", "shares"], keep="first")
         if legs.empty:
             print("no token transfers outside trades and settlements", flush=True)
             legs.to_csv(out / "legs.csv", index=False)
@@ -261,8 +270,13 @@ def main() -> int:
         over[k] = float(eval(v, {"__builtins__": {}}))           # allows a ratio such as 88.88/403.99
     pick = lambda s, t: over.get(f"{s}:{t}", over.get(t))  # noqa: E731
     found = [avg.get((s, t)) for s, t in zip(legs["sender"], legs["token_id"])]      # plain list: None stays None
-    legs["avg_source"] = ["positions" if v is not None else ("override" if pick(s, t) is not None else "missing")
-                          for v, s, t in zip(found, legs["sender"], legs["token_id"])]
+    legs["avg_source"] = ["positions" if v is not None else ("override" if pick(s, t) is not None else
+                          ("not_needed" if ph == "post" else "missing"))
+                          for v, s, t, ph in zip(found, legs["sender"], legs["token_id"], legs["phase"])]
+    unk = legs[legs["plain"] & (legs["phase"] == "unknown") & (legs["avg_source"] == "missing")]
+    if len(unk):
+        print(f"warning: {len(unk)} plain legs whose market has no Gamma close time and no sender cost "
+              f"({unk['shares'].sum():,.0f} shares): carried at 0; pass --avg-override", flush=True)
     legs["sender_avg"] = [v if v is not None else pick(s, t) for v, s, t in zip(found, legs["sender"], legs["token_id"])]
     legs["carry_value"] = legs["shares"] * legs["sender_avg"].astype(float).fillna(0.0)
     legs["payout_value"] = legs["shares"] * legs["payout"].astype(float).fillna(0.0)

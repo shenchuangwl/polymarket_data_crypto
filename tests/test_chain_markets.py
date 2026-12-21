@@ -57,12 +57,30 @@ def test_ledger_and_positions_by_condition():
 
 def test_classify_conditions():
     act, pos = _act(), _pos()
-    m = wcm.ledger_by_condition(act).join(wcm.positions_by_condition(pos), how="outer")
+    off = wcm.positions_by_condition(pos)
+    m = wcm.ledger_by_condition(act).join(off, how="outer")
     m["rows"] = m["rows"].fillna(0)
     m["in_activity"] = m["rows"] > 0
+    m["in_positions"] = m.index.isin(off.index)
+    m["diff"] = m["ledger_cf"].fillna(0) - m["off_realized"].fillna(0)
     m = m.reset_index().rename(columns={"index": "condition_id"})
-    cause = dict(zip(m["condition_id"], wcm.classify_conditions(m, act, pos)))
+    cause = dict(zip(m["condition_id"], wcm.classify_conditions(m, act, pos, min_diff=10.0)))
     assert cause["c1"] == "other"                      # shares agree
-    assert cause["c2"] == "share_mismatch"             # 190 official vs 200 bought
-    assert cause["c3"] == "missing_in_official"        # traded, no official row
+    assert cause["c2"] == "share_mismatch"             # 190 official vs 200 bought, PnL 5 vs -10
+    assert cause["c3"] == "no_official_rows"           # traded, no official row
     assert cause["c5"] == "other"                      # its event has a conversion
+    # a share gap without a PnL gap is not flagged
+    assert dict(zip(m["condition_id"], wcm.classify_conditions(m, act, pos, min_diff=100.0)))["c2"] == "other"
+
+
+def test_official_zero_shares():
+    act = pd.DataFrame([{"type": "TRADE", "side": "SELL", "usdc_size": 50.0, "size": 100.0, "condition_id": "k",
+                         "outcome": "Yes", "event_slug": "ek"}])
+    pos = pd.DataFrame([dict(token_id="tk", condition_id="k", outcome="Yes", total_size=0.0, realized_pnl=-49.0,
+                             unrealized_pnl=0.0, current_value=0.0, q_status="CLOSED", event_slug="ek",
+                             negative_risk=False, title="k", end_date=None)])
+    off = wcm.positions_by_condition(pos)
+    m = wcm.ledger_by_condition(act).join(off, how="outer").reset_index().rename(columns={"index": "condition_id"})
+    m["in_activity"], m["in_positions"] = True, True
+    m["diff"] = m["ledger_cf"] - m["off_realized"]
+    assert wcm.classify_conditions(m, act, pos).tolist() == ["official_zero_shares"]
