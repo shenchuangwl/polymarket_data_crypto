@@ -22,6 +22,7 @@ CONVERSION rows. This script checks those rows against the chain.
      REFERRAL row of the wallet, payments from the Polymarket payout senders in config chain.ops_payers_observed, and
      other payout distributors (one transaction to 10+ addresses). Payments through the Disperse batch-transfer
      contract are attributed to the transaction sender; from anyone but a payout sender they are deposits.
+     USDC.e minted to the wallet by the zero address (a Polygon PoS bridge deposit) is a deposit.
      Counterparty transfers left unclassified are reported as a bound. Compared with the official economic_pnl
      (/v2/user-stats, whose wallet_income counts only the labelled income: cash_pnl_official_basis drops the rest)
      and W1's local ledger. --refresh brings the cached transfers up to date first, so the transfers, the held
@@ -400,14 +401,14 @@ def main() -> int:
               flush=True)
 
         if wallet in pnl_set:
-            pnl_rows.append(cash_pnl(cr, client, wallet, label, t, infra, coll, fund, a, m, ops, disperse))
+            pnl_rows.append(cash_pnl(cr, client, wallet, label, t, infra, coll, fund, a, m, ops, disperse, cs))
             print("   cash PnL:", {k: round(v) if isinstance(v, float) else v for k, v in pnl_rows[-1].items()
                                    if k not in ("wallet", "name")}, flush=True)
 
     # each output keeps the rows of wallets not in this run (a partial rerun replaces only its own wallets)
     merge_out(out / "settlement_summary.csv", pd.DataFrame(summ))
     if tx_rows:
-        merge_out(out / "settlement_txs.parquet", pd.concat(tx_rows, ignore_index=True))
+        merge_out(out / "settlement_txs.parquet", pd.concat(tx_rows, ignore_index=True), done=[w for w, _ in jobs])
     merge_out(out / "settlement_unmatched.csv", pd.DataFrame(unmatched_rows),
               done=[w for w, _ in jobs])
     if pnl_rows:
@@ -433,12 +434,14 @@ def income_roles(ext: pd.DataFrame, labelled: set[str], ops: set[str], payers: s
     income_labelled: the transaction carries a Data API REWARD / REBATE / YIELD / REFERRAL row of the wallet (what the
     official wallet_income counts); income_ops: paid by a Polymarket payout sender but without such a row;
     income_other: another payout distributor (one transaction to 10+ addresses); a Disperse payment from anyone else
-    is funding (a deposit), like any plain transfer."""
+    is funding (a deposit), like any plain transfer; one whose sender is unknown (receipt not read) is unclassified."""
     inbound = ext["direction"] == "in"
     via_disperse = ext["cp"] == disperse
+    sender_known = ext["payer"] != disperse          # a Disperse leg whose receipt was not read stays unclassified
     return pd.Series(np.select(
         [inbound & ext["tx_hash"].isin(labelled), inbound & ext["payer"].isin(ops), ext["cls"] == "trade",
-         inbound & via_disperse, inbound & ext["payer"].isin(payers) & ~via_disperse, ext["cls"] == "transfer"],
+         inbound & via_disperse & sender_known, inbound & ext["payer"].isin(payers) & ~via_disperse,
+         (ext["cls"] == "transfer") & ~(via_disperse & ~sender_known)],
         ["income_labelled", "income_ops", "trade", "funding", "income_other", "funding"], "unclassified"),
         index=ext.index)
 
@@ -447,7 +450,7 @@ INCOME_TYPES = ("REWARD", "MAKER_REBATE", "TAKER_REBATE", "YIELD", "REFERRAL_REW
 
 
 def cash_pnl(cr, client, wallet: str, label: str, t: pd.DataFrame, infra: dict, coll: list[str], fund: Path, a,
-             m: pd.DataFrame, ops: set[str], disperse: str) -> dict:
+             m: pd.DataFrame, ops: set[str], disperse: str, ctx_contracts: dict | None = None) -> dict:
     """Balance now + held positions + withdrawals - deposits, from the full collateral history (module doc).
     Deposits and withdrawals: plain transfers with non-Polymarket addresses, plus pUSD mints paid for by someone
     else (V2-era deposits) and unwraps paid out to someone else (classify_settlement)."""
@@ -483,7 +486,7 @@ def cash_pnl(cr, client, wallet: str, label: str, t: pd.DataFrame, infra: dict, 
     sender.update({h: v[1] for h, v in fresh.items()})
     if fresh:                                  # keep the classes for later runs (append; read-only elsewhere)
         add = pd.DataFrame([{"tx_hash": h, "tx_class": v[0], "tx_from": v[1], "tx_to": v[2]} for h, v in fresh.items()])
-        pd.concat([txc, add], ignore_index=True).drop_duplicates("tx_hash", keep="first").to_csv(txc_p, index=False)
+        pd.concat([txc, add], ignore_index=True).drop_duplicates("tx_hash", keep="last").to_csv(txc_p, index=False)
     ext["cls"] = ext["tx_hash"].map(known).fillna("unclassified")
     ext["payer"] = np.where(ext["cp"] == disperse, ext["tx_hash"].map(sender).fillna(disperse), ext["cp"])
     # payout distributors (rewards, rebates): one transaction to 10+ addresses
@@ -524,7 +527,11 @@ def cash_pnl(cr, client, wallet: str, label: str, t: pd.DataFrame, infra: dict, 
     mint_dep = float(co["mint_funded_ext"].fillna(0).sum())
     burn_wd = float(co["burn_paid_ext"].fillna(0).sum())
     unread = co[co["receipt_kind"].isna()]
-    deposits += mint_dep
+    # USDC.e minted to the wallet by the zero address: a Polygon PoS bridge deposit (USDC.e is only minted that way)
+    usdce = str(((ctx_contracts or {}).get("usdc_e") or {}).get("address", "")).lower()
+    bridge_dep = float(t.loc[(t["direction"] == "in") & (t["cp"] == ZERO) & (t["contract"] == usdce), "value"].sum()) \
+        if usdce and "contract" in t else 0.0
+    deposits += mint_dep + bridge_dep
     withdrawals += burn_wd
     pnl = balance + held + withdrawals - deposits
     inc = lambda r: float(ext.loc[ext["role"] == r, "value"].sum())  # noqa: E731
@@ -539,7 +546,7 @@ def cash_pnl(cr, client, wallet: str, label: str, t: pd.DataFrame, infra: dict, 
             "income_labelled": inc("income_labelled"), "income_ops_unlabelled": ops_unl, "income_other_payers": other,
             "deposits_via_disperse": disp_dep,
             "api_income_rows_usd": float(sum(float(r.get("usdc_size") or 0) for r in lab_rows)),
-            "deposits_via_pusd_mint": mint_dep, "withdrawals_via_unwrap": burn_wd,
+            "deposits_via_pusd_mint": mint_dep, "deposits_via_bridge": bridge_dep, "withdrawals_via_unwrap": burn_wd,
             "unread_settlement_txs": len(unread), "unread_settlement_net": float(unread["net"].fillna(0).sum()),
             "unclassified_in": un_in, "unclassified_out": un_out, "receipt_min_usd": min_usd, "cash_pnl": pnl,
             # if every unclassified flow were funding instead of trading:

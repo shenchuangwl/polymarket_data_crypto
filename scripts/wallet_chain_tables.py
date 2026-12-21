@@ -310,6 +310,8 @@ def settlement_tables(d: Path, tier: dict[str, str] | None = None, infra: dict[s
         cp = pd.read_csv(d / "cash_pnl.csv")
         if "cash_pnl_official_basis" not in cp:        # files written before the income split
             cp["cash_pnl_official_basis"] = cp["cash_pnl"]
+        if "deposits_via_bridge" in cp:                # rows written before the column existed had none (checked)
+            cp["deposits_via_bridge"] = cp["deposits_via_bridge"].fillna(0.0)
         unl = cp["cash_pnl"] - cp["cash_pnl_official_basis"]
         cp["bound_official_basis"] = cp["cash_pnl_if_unclassified_funding"] - unl
         cp["gap_vs_official"] = (cp["cash_pnl_official_basis"] / cp["official_economic_pnl"] - 1).map(lambda x: pct(x, 2))
@@ -320,8 +322,8 @@ def settlement_tables(d: Path, tier: dict[str, str] | None = None, infra: dict[s
         out += ["## Table 17. Cash-flow PnL on-chain vs the official economic PnL", "",
                 "cash_pnl = collateral balance now + value of positions still held (Data API OPEN / REDEEMABLE / "
                 "MERGEABLE, one value per token) + withdrawals - deposits. Deposits / withdrawals = plain transfers "
-                "(receipt without OrderFilled) with non-Polymarket addresses, plus pUSD mints paid by someone else "
-                "and unwraps paid to someone else; a payment through the Disperse batch-transfer contract belongs to "
+                "(receipt without OrderFilled) with non-Polymarket addresses, plus pUSD mints paid by someone else, "
+                "USDC.e minted by the Polygon PoS bridge and unwraps paid to someone else; a payment through the Disperse batch-transfer contract belongs to "
                 "the transaction sender. Income = transfers in transactions with a Data API REWARD / REBATE / YIELD / "
                 "REFERRAL row (labelled), payments from the Polymarket payout senders in config "
                 "chain.ops_payers_observed without such a row (ops_unlabelled) and other payout distributors. The "
@@ -329,8 +331,10 @@ def settlement_tables(d: Path, tier: dict[str, str] | None = None, infra: dict[s
                 "ops_unlabelled - other payers, and gap_vs_official uses it. bound = the same with transfers left "
                 "unclassified (below the receipt threshold, receipt_min_usd) counted as deposits / withdrawals. "
                 "Outcome tokens moved by plain transfer carry their cost in the official numbers but not in cash "
-                "(Table 21). official_source_block: the block of the official numbers, read in the same run, minutes "
-                "after the transfers (transfers_last_block). w1_local_ledger: W1 table 1, only for the wallets W1 "
+                "(Table 21). The transfers are brought up to date first and the positions and official numbers are read "
+                "minutes later in the same run; official_source_block (Table 17b) is the block the official figures "
+                "are computed through (for a dormant wallet often its last trade), transfers_last_block the wallet's "
+                "newest transfer: neither is a read time. w1_local_ledger: W1 table 1, only for the wallets W1 "
                 "could not reconcile.", "",
                 _md(cp[["name", "cash_pnl", "cash_pnl_official_basis", "bound_official_basis",
                         "official_economic_pnl", "gap_vs_official", "official_within_bound", "w1_local_ledger",
@@ -338,10 +342,13 @@ def settlement_tables(d: Path, tier: dict[str, str] | None = None, infra: dict[s
                         "unclassified_out"]]), ""]
         inc_cols = [c for c in ["name", "income_labelled", "api_income_rows_usd", "official_wallet_income",
                                 "income_ops_unlabelled", "income_other_payers", "deposits_via_disperse",
-                                "deposits_via_pusd_mint", "held_positions_undeduplicated", "held_positions",
+                                "deposits_via_pusd_mint", "deposits_via_bridge", "held_positions_undeduplicated",
+                                "held_positions",
                                 "receipt_min_usd", "transfers_last_block", "official_source_block"] if c in cp]
-        out += ["Table 17b. Income, Disperse deposits, held-position duplicates and snapshot blocks. "
-                "held_positions_undeduplicated = the sum over the three status queries as computed before the fix.",
+        out += ["Table 17b. Income, Disperse and bridge deposits, held-position duplicates and snapshot blocks. "
+                "held_positions_undeduplicated = the sum over the three status queries as computed before the fix. "
+                "deposits_via_bridge = USDC.e minted to the wallet by the zero address (Polygon PoS bridge); only "
+                "elPolloLoco has one in any transfer cache, rows from runs before the column existed show 0.",
                 "", _md(cp[inc_cols]), ""]
         g = (cp["cash_pnl_official_basis"] / cp["official_economic_pnl"] - 1).abs()
         gb = (cp["bound_official_basis"] / cp["official_economic_pnl"] - 1).abs()

@@ -113,8 +113,10 @@ def main() -> int:
 
     def one(h):
         rc = cr.receipt(h)
-        ev = {d.get("event_name") for d in cr.decoded_logs(rc)} if rc else set()
-        return h, (not (ev & FILLS) and not (ev & SETTLE_EVENTS), (rc or {}).get("from", "").lower(),
+        if not rc:                                 # unreadable receipt: not counted as a plain transfer
+            return h, (False, "", "receipt_missing")
+        ev = {d.get("event_name") for d in cr.decoded_logs(rc)}
+        return h, (not (ev & FILLS) and not (ev & SETTLE_EVENTS), (rc.get("from") or "").lower(),
                    ",".join(sorted(e for e in ev if e)))
     with ThreadPoolExecutor(max_workers=a.workers) as ex:
         rec = dict(ex.map(one, sorted(legs["tx_hash"].unique())))
@@ -191,15 +193,26 @@ def main() -> int:
         gname, members = g.split("=", 1)
         mem = [res(x) for x in members.split(",")]
         sub = w[w["wallet"].isin(mem)]
-        row = {"wallet": "group", "name": gname, "members": len(mem), "members_with_cash": int(sub["cash_pnl"].notna().sum())}
+        have = [m for m in mem if m in cash.index]
+        row = {"wallet": "group", "name": gname, "members": len(mem), "members_with_cash": len(have)}
         for col in ("carry_in_pre", "carry_out_pre", "payout_in_post", "payout_out_post",
-                    "predicted_cash_minus_official", "cash_pnl", "cash_pnl_official_basis", "official_economic_pnl",
-                    "cash_minus_official", "residual"):
-            row[col] = float(sub[col].sum(min_count=1)) if col in sub else None
+                    "predicted_cash_minus_official"):
+            row[col] = float(sub[col].sum())
+        if len(have) == len(mem):                  # cash and official over the whole member list
+            cb = cash.loc[mem, "cash_pnl_official_basis"].fillna(cash.loc[mem, "cash_pnl"]) \
+                if "cash_pnl_official_basis" in cash else cash.loc[mem, "cash_pnl"]
+            row["cash_pnl"] = float(cash.loc[mem, "cash_pnl"].sum())
+            row["cash_pnl_official_basis"] = float(cb.sum())
+            row["official_economic_pnl"] = float(cash.loc[mem, "official_economic_pnl"].sum())
+            row["cash_minus_official"] = row["cash_pnl_official_basis"] - row["official_economic_pnl"]
+            row["residual"] = row["cash_minus_official"] - row["predicted_cash_minus_official"]
         groups.append(row)
     w = pd.concat([w, pd.DataFrame(groups)], ignore_index=True)
     w.to_csv(out / "wallets.csv", index=False)
     miss = legs[legs["plain"] & (legs["avg_source"] == "missing") & (legs["phase"] != "post")]
+    nmiss = int((legs["events"] == "receipt_missing").sum())
+    if nmiss:
+        print(f"warning: {nmiss} legs without a readable receipt are left out", flush=True)
     print(f"plain legs {int(legs['plain'].sum())} of {len(legs)}; pre {int((legs['plain'] & (legs['phase'] == 'pre')).sum())}, "
           f"post {int((legs['plain'] & (legs['phase'] == 'post')).sum())}, unknown {int((legs['plain'] & (legs['phase'] == 'unknown')).sum())}; "
           f"pre-close legs without a sender avg_price: {len(miss)} ({miss['shares'].sum():,.0f} shares, tokens "

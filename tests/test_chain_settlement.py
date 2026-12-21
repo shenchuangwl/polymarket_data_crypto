@@ -111,7 +111,9 @@ def test_income_roles_disperse_and_labels():
         {"direction": "out", "cp": stranger, "payer": stranger, "tx_hash": "0xa5", "cls": "transfer", "value": 1e5},
         {"direction": "in", "cp": stranger, "payer": stranger, "tx_hash": "0xa6", "cls": "trade", "value": 50.0},
         {"direction": "in", "cp": stranger, "payer": stranger, "tx_hash": "0xa7", "cls": "unclassified", "value": 5.0},
+        # Disperse leg whose receipt could not be read: sender unknown -> unclassified, not a deposit
+        {"direction": "in", "cp": disperse, "payer": disperse, "tx_hash": "0xa8", "cls": "transfer", "value": 70.0},
     ])
     roles = wcs.income_roles(ext, labelled={"0xa2"}, ops={ops}, payers={dist, disperse}, disperse=disperse)
     assert roles.tolist() == ["income_ops", "income_labelled", "funding", "income_other", "funding", "trade",
-                              "unclassified"]
+                              "unclassified", "unclassified"]

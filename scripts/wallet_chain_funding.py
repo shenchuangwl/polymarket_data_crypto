@@ -104,7 +104,7 @@ def refresh_transfers(cr, addr: str, direction: str, out: Path, contracts: list[
     if not rows:
         return old
     new = pd.DataFrame(rows)
-    new["truncated"] = bool(old["truncated"].any()) if "truncated" in old and len(old) else truncated
+    new["truncated"] = truncated or (bool(old["truncated"].any()) if "truncated" in old and len(old) else False)
     d = pd.concat([old, new], ignore_index=True)
     d = d.drop_duplicates("unique_id", keep="first") if "unique_id" in d else d.drop_duplicates()
     d.to_parquet(p, index=False)
@@ -309,7 +309,9 @@ def main() -> int:
     print(f"classifying {len(pick):,} transactions from receipts", flush=True)
     with ThreadPoolExecutor(max_workers=a.workers) as ex:
         txc = pd.DataFrame(list(ex.map(lambda h: classify_tx(cr, h, set(coll), ramps), pick)))
-    txc.to_csv(out / "tx_class.csv", index=False)
+    txc_p = out / "tx_class.csv"                 # merge: wallet_chain_settlement.py also appends classes here
+    prev = pd.read_csv(txc_p) if txc_p.exists() else pd.DataFrame(columns=txc.columns)
+    pd.concat([prev, txc], ignore_index=True).drop_duplicates("tx_hash", keep="last").to_csv(txc_p, index=False)
     tt = oth.merge(txc, on="tx_hash", how="left")
     pair_cls = (tt.groupby(["address", "cp", "direction"])["tx_class"]
                 .agg(lambda s: ",".join(sorted(set(s.dropna())))).rename("tx_classes").reset_index())

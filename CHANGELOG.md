@@ -96,6 +96,10 @@
   - 经批量转账合约 Disperse（0xd152f549…，谁都能调用）付来的钱，转账日志的付款方是合约本身，被“一笔付给 10 个以上地址”的规则一律算成收入。现按回执的交易发起人认定付款方：Polymarket 运营方付款算收入，其余算充值。收入再按是否有 Data API 的 REWARD / REBATE / YIELD / REFERRAL 记录分开，没有记录的（例如 HaileyWelch 的 88,534 美元退款）官方不计，另给 `cash_pnl_official_basis`。
   - 回执分类此前没有写回 `funding/tx_class.csv`，重跑不能复现；现在追加写回。付款方候选不再只看已分类为转账的对手方，yield 发放地址这类小额付款方也会被识别。
   - `cash_pnl.csv` 增加官方数的区块（`official_source_block`）和转账快照的最后区块，只和同一次运行读到的官方数比较。
+  - 经 Polygon PoS 跨链桥由零地址铸给钱包的 USDC.e 算作充值（`deposits_via_bridge`）；经 Disperse 付款但回执没读到、不知道发起人的，记为未分类，不算充值。
+  - 结算核对的输出（`settlement_summary.csv`、`settlement_txs.parquet`、`settlement_unmatched.csv`、`cash_pnl.csv`）按钱包合并：部分重跑只替换本次的钱包。
+- `/v2/activity` 不带 `start` 参数时只返回查询时刻往前约 3 年的记录（2026-12-21 实测，界线每天往后移）。`incremental.WindowedFetcher` 抓全历史（`since: all`）时原来不发 `start`，现在总发（全历史发 `start=1`）；链上脚本的 `wallet_chain_common.data_rows` 查 `/v2/activity` 时也默认带 `start=1`。第二轮"接口漏掉 46 笔结算"就是这个原因；W1 里 completion、elPolloLoco 缺 2023-08 到 12 的记录，需要重抓。
+- `wallet_chain_funding.py` 写 `tx_class.csv` 改为合并，不再覆盖链上现金流脚本追加的分类；`refresh_transfers` 在增量读取被翻页上限截断时也标为截断。`wallet_chain_carry.py`：回执读不到的转账不计入转移成本；组的合计按成员名单取现金和官方数，有成员缺数时残差留空。
 - `dq` 在真实数据上崩溃：DuckDB 的可空整数列返回 `pd.NA`，原先用 `x == x` 判断缺失值会抛 `TypeError: boolean value of NA is ambiguous`。`dq`、`pnl` 与 CLI 中同类判断统一改用 `pd.notna`。
 - `dq` 结果写 Parquet 失败：截断检查把运行状态字符串（如 `run_capped`）写进 `value`/`threshold` 列，与数值混在一起。现在这两列只要含非数值就整列按文本写出。
 - **PnL 手续费**：实测 `/v2/activity` 的 TRADE 行没有手续费字段，但 `usdc_size` 已含手续费（买入 = 数量×价格 + 手续费，

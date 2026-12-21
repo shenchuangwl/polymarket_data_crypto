@@ -843,7 +843,7 @@ Unmatched transactions by receipt class (all wallets):
 
 ## Table 17. Cash-flow PnL on-chain vs the official economic PnL
 
-cash_pnl = collateral balance now + value of positions still held (Data API OPEN / REDEEMABLE / MERGEABLE, one value per token) + withdrawals - deposits. Deposits / withdrawals = plain transfers (receipt without OrderFilled) with non-Polymarket addresses, plus pUSD mints paid by someone else and unwraps paid to someone else; a payment through the Disperse batch-transfer contract belongs to the transaction sender. Income = transfers in transactions with a Data API REWARD / REBATE / YIELD / REFERRAL row (labelled), payments from the Polymarket payout senders in config chain.ops_payers_observed without such a row (ops_unlabelled) and other payout distributors. The official economic_pnl counts only the labelled income, so cash_pnl_official_basis = cash_pnl - ops_unlabelled - other payers, and gap_vs_official uses it. bound = the same with transfers left unclassified (below the receipt threshold, receipt_min_usd) counted as deposits / withdrawals. Outcome tokens moved by plain transfer carry their cost in the official numbers but not in cash (Table 21). official_source_block: the block of the official numbers, read in the same run, minutes after the transfers (transfers_last_block). w1_local_ledger: W1 table 1, only for the wallets W1 could not reconcile.
+cash_pnl = collateral balance now + value of positions still held (Data API OPEN / REDEEMABLE / MERGEABLE, one value per token) + withdrawals - deposits. Deposits / withdrawals = plain transfers (receipt without OrderFilled) with non-Polymarket addresses, plus pUSD mints paid by someone else, USDC.e minted by the Polygon PoS bridge and unwraps paid to someone else; a payment through the Disperse batch-transfer contract belongs to the transaction sender. Income = transfers in transactions with a Data API REWARD / REBATE / YIELD / REFERRAL row (labelled), payments from the Polymarket payout senders in config chain.ops_payers_observed without such a row (ops_unlabelled) and other payout distributors. The official economic_pnl counts only the labelled income, so cash_pnl_official_basis = cash_pnl - ops_unlabelled - other payers, and gap_vs_official uses it. bound = the same with transfers left unclassified (below the receipt threshold, receipt_min_usd) counted as deposits / withdrawals. Outcome tokens moved by plain transfer carry their cost in the official numbers but not in cash (Table 21). The transfers are brought up to date first and the positions and official numbers are read minutes later in the same run; official_source_block (Table 17b) is the block the official figures are computed through (for a dormant wallet often its last trade), transfers_last_block the wallet's newest transfer: neither is a read time. w1_local_ledger: W1 table 1, only for the wallets W1 could not reconcile.
 
 | name | cash_pnl | cash_pnl_official_basis | bound_official_basis | official_economic_pnl | gap_vs_official | official_within_bound | w1_local_ledger | deposits | withdrawals | balance_now | held_positions | unclassified_in | unclassified_out |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -888,58 +888,58 @@ cash_pnl = collateral balance now + value of positions still held (Data API OPEN
 | 0xd69be738 | 2.459e+05 | 2.459e+05 | 2.457e+05 | 3.56e+05 | -30.91% | False | 7.821e+05 | 1.513e+06 | 1.759e+06 | 0.1 | 0 | 286.1 | 20 |
 | 0xbd027484 | 4.936e+05 | 4.936e+05 | 4.936e+05 | 4.001e+05 | 23.39% | False | 6.809e+05 | 2.779e+06 | 3.272e+06 | 3.999e-06 | 0 | 0.006305 | 0 |
 | completion | 5.395e+05 | 5.395e+05 | 5.393e+05 | 5.395e+05 | -0.01% | False |  | 7.774e+05 | 1.288e+06 | 427 | 2.841e+04 | 151.1 | 15 |
-| elPolloLoco | 6.006e+05 | 5.961e+05 | 5.864e+05 | 5.674e+05 | 5.05% | False |  | 5.048e+06 | 5.537e+06 | 10.72 | 1.116e+05 | 1.058e+04 | 931 |
+| elPolloLoco | 5.983e+05 | 5.937e+05 | 5.841e+05 | 5.674e+05 | 4.64% | False |  | 5.051e+06 | 5.537e+06 | 10.72 | 1.117e+05 | 1.058e+04 | 931 |
 
 
-Table 17b. Income, Disperse deposits, held-position duplicates and snapshot blocks. held_positions_undeduplicated = the sum over the three status queries as computed before the fix.
+Table 17b. Income, Disperse and bridge deposits, held-position duplicates and snapshot blocks. held_positions_undeduplicated = the sum over the three status queries as computed before the fix. deposits_via_bridge = USDC.e minted to the wallet by the zero address (Polygon PoS bridge); only elPolloLoco has one in any transfer cache, rows from runs before the column existed show 0.
 
-| name | income_labelled | api_income_rows_usd | official_wallet_income | income_ops_unlabelled | income_other_payers | deposits_via_disperse | deposits_via_pusd_mint | held_positions_undeduplicated | held_positions | receipt_min_usd | transfers_last_block | official_source_block |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| justdance | 1.247e+05 | 1.247e+05 | 1.247e+05 | 41.47 | 0 | 560.3 | 5.45e+05 | 3.124e+05 | 3.122e+05 | 50 | 9.94e+07 | 9.94e+07 |
-| Tokor | 2.754e+04 | 2.754e+04 | 2.752e+04 | 424.8 | 0 | 0 | 4.862e+05 | 2.746e+05 | 2.746e+05 | 50 | 9.94e+07 | 9.94e+07 |
-| coinman2 | 3.391e+04 | 3.391e+04 | 3.391e+04 | 2,165 | 0 | 0 | 3.249e+05 | 7.257e+04 | 7.257e+04 | 50 | 9.94e+07 | 9.94e+07 |
-| 0xa95bfdb | 48.95 | 48.95 | 48.95 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.601e+07 | 7.602e+07 |
-| 0x75973c66 | 3,867 | 3,867 | 3,867 | 0 | 0 | 0 | 1.5e+04 | 0 | 0 | 500 | 9.118e+07 | 9.053e+07 |
-| stonksgoup | 1,735 | 1,735 | 1,735 | 17.2 | 0 | 0 | 0 | 0 | 0 | 500 | 7.622e+07 | 9.939e+07 |
-| 0x6e1d5040 | 5.355e+04 | 5.355e+04 | 5.355e+04 | 0 | 0 | 0 | 0 | 0 | 0 | 50 | 9.003e+07 | 8.904e+07 |
-| Circus-995 | 1,518 | 1,518 | 1,518 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.058e+07 | 6.978e+07 |
-| easyclap | 2.537e+04 | 2.537e+04 | 2.537e+04 | 462.9 | 0 | 0 | 3e+05 | 4.139e+04 | 4.139e+04 | 50 | 9.94e+07 | 9.94e+07 |
-| 0xde17f714 | 4,061 | 4,061 | 4,061 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.518e+07 | 8.52e+07 |
-| HaileyWelch | 9,908 | 9,908 | 9,908 | 8.96e+04 | 0 | 0 | 1.3e+05 | 1.667e+04 | 1.667e+04 | 50 | 9.94e+07 | 9.94e+07 |
-| kingofcoinflips | 4.033e+04 | 4.033e+04 | 4.033e+04 | 1,565 | 0 | 0 | 3.4e+05 | 6,708 | 6,708 | 50 | 9.94e+07 | 9.94e+07 |
-| hqb.prediction | 2,248 | 2,248 | 2,248 | 0 | 0 | 0 | 1.559e+05 | 6.47e+04 | 5.951e+04 | 50 | 9.94e+07 | 9.94e+07 |
-| greater-fools | 1,218 | 1,218 | 1,218 | 0 | 0 | 0 | 1.346e+05 | 0 | 0 | 500 | 9.866e+07 | 9.866e+07 |
-| 02a923d2f6edbc894e76357104e6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.002e+07 | 8.002e+07 |
-| KimballDavies | 27.27 | 27.27 | 27.27 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.757e+07 | 7.981e+07 |
-| brockthebaby | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.733e+07 | 7.735e+07 |
-| A1d29 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 602.5 | 301.2 | 500 | 8.428e+07 | 8.377e+07 |
-| easypredict | 1.449e+04 | 1.449e+04 | 1.449e+04 | 0 | 0 | 0 | 5e+04 | 3.202e+04 | 3.202e+04 | 50 | 9.94e+07 | 9.94e+07 |
-| 0x6f2628a8 | 1.37 | 1.37 | 1.37 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.122e+07 | 8.123e+07 |
-| 0x01542a21 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.415e+07 | 8.261e+07 |
-| 0x1461cc6e | 9.38 | 9.38 | 9.38 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.39e+07 | 8.39e+07 |
-| manwithahat | 966.9 | 966.9 | 966.9 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.468e+07 | 7.469e+07 |
-| predictorxyz | 59.2 | 59.2 | 59.2 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.357e+07 | 8.356e+07 |
-| vrooo0m | 79.48 | 79.48 | 79.48 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.381e+07 | 7.379e+07 |
-| 0xb85e5c96 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.002e+07 | 8.002e+07 |
-| stingo43 | 1,116 | 1,116 | 1,116 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 9.194e+07 | 9.937e+07 |
-| retokloreretpo | 2,967 | 2,967 | 2,967 | 0 | 0 | 0 | 3.022e+04 | 0 | 0 | 50 | 9.482e+07 | 9.935e+07 |
-| getbipped | 5.142e+04 | 5.142e+04 | 5.141e+04 | 0 | 0 | 0 | 3.3e+05 | 1.964e+05 | 1.964e+05 | 50 | 9.94e+07 | 9.94e+07 |
-| 0x9066aa36 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.911e+07 | 7.873e+07 |
-| 0x054ec2f0 | 0.1694 | 0.1694 | 0.1694 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.352e+07 | 8.356e+07 |
-| Marketing101 | 1.461e+05 | 1.461e+05 | 1.461e+05 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 9.782e+07 | 9.94e+07 |
-| x6916Cc00AA1c3e75ECf4081DF7c | 6.221e+04 | 6.221e+04 | 6.218e+04 | 1,285 | 21.25 | 0 | 0 | 5.376e+05 | 4.46e+05 | 50 | 9.94e+07 | 9.94e+07 |
-| Cyclewin | 872.8 | 872.8 | 872.8 | 0 | 0 | 0 | 3.995e+04 | 1.453e+04 | 1.453e+04 | 500 | 9.94e+07 | 9.94e+07 |
-| D7422D98eA0d5b6Dd942a8eEd1d2 | 986.4 | 986.4 | 986.4 | 0 | 0 | 0 | 2.337e+04 | 0 | 0 | 50 | 9.897e+07 | 9.94e+07 |
-| AndreasSchm | 1,181 | 1,181 | 1,179 | 0 | 0 | 0 | 4.276e+05 | 1.304e+04 | 1.304e+04 | 50 | 9.94e+07 | 9.94e+07 |
-| 0xf705fa04 | 7.582e+04 | 7.582e+04 | 7.572e+04 | 0 | 0 | 0 | 0 | 1.232e+06 | 1.232e+06 | 50 | 9.94e+07 | 9.94e+07 |
-| 0xd189664c | 1.598e+04 | 1.598e+04 | 1.598e+04 | 0 | 0 | 0 | 0 | 4.61e+05 | 2.305e+05 | 50 | 9.86e+07 | 9.936e+07 |
-| 0xd69be738 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.948e+07 | 7.132e+07 |
-| 0xbd027484 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.306e+07 | 7.306e+07 |
-| completion | 1.384e+04 | 1.389e+04 | 1.389e+04 | 0 | 0 | 0 | 0 | 2.996e+04 | 2.841e+04 | 500 | 9.94e+07 | 9.94e+07 |
-| elPolloLoco | 1.522e+05 | 1.522e+05 | 1.522e+05 | 4,489 | 12.42 | 0 | 0 | 1.125e+05 | 1.116e+05 | 50 | 9.94e+07 | 9.94e+07 |
+| name | income_labelled | api_income_rows_usd | official_wallet_income | income_ops_unlabelled | income_other_payers | deposits_via_disperse | deposits_via_pusd_mint | deposits_via_bridge | held_positions_undeduplicated | held_positions | receipt_min_usd | transfers_last_block | official_source_block |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| justdance | 1.247e+05 | 1.247e+05 | 1.247e+05 | 41.47 | 0 | 560.3 | 5.45e+05 | 0 | 3.124e+05 | 3.122e+05 | 50 | 9.94e+07 | 9.94e+07 |
+| Tokor | 2.754e+04 | 2.754e+04 | 2.752e+04 | 424.8 | 0 | 0 | 4.862e+05 | 0 | 2.746e+05 | 2.746e+05 | 50 | 9.94e+07 | 9.94e+07 |
+| coinman2 | 3.391e+04 | 3.391e+04 | 3.391e+04 | 2,165 | 0 | 0 | 3.249e+05 | 0 | 7.257e+04 | 7.257e+04 | 50 | 9.94e+07 | 9.94e+07 |
+| 0xa95bfdb | 48.95 | 48.95 | 48.95 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.601e+07 | 7.602e+07 |
+| 0x75973c66 | 3,867 | 3,867 | 3,867 | 0 | 0 | 0 | 1.5e+04 | 0 | 0 | 0 | 500 | 9.118e+07 | 9.053e+07 |
+| stonksgoup | 1,735 | 1,735 | 1,735 | 17.2 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.622e+07 | 9.939e+07 |
+| 0x6e1d5040 | 5.355e+04 | 5.355e+04 | 5.355e+04 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 50 | 9.003e+07 | 8.904e+07 |
+| Circus-995 | 1,518 | 1,518 | 1,518 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.058e+07 | 6.978e+07 |
+| easyclap | 2.537e+04 | 2.537e+04 | 2.537e+04 | 462.9 | 0 | 0 | 3e+05 | 0 | 4.139e+04 | 4.139e+04 | 50 | 9.94e+07 | 9.94e+07 |
+| 0xde17f714 | 4,061 | 4,061 | 4,061 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.518e+07 | 8.52e+07 |
+| HaileyWelch | 9,908 | 9,908 | 9,908 | 8.96e+04 | 0 | 0 | 1.3e+05 | 0 | 1.667e+04 | 1.667e+04 | 50 | 9.94e+07 | 9.94e+07 |
+| kingofcoinflips | 4.033e+04 | 4.033e+04 | 4.033e+04 | 1,565 | 0 | 0 | 3.4e+05 | 0 | 6,708 | 6,708 | 50 | 9.94e+07 | 9.94e+07 |
+| hqb.prediction | 2,248 | 2,248 | 2,248 | 0 | 0 | 0 | 1.559e+05 | 0 | 6.47e+04 | 5.951e+04 | 50 | 9.94e+07 | 9.94e+07 |
+| greater-fools | 1,218 | 1,218 | 1,218 | 0 | 0 | 0 | 1.346e+05 | 0 | 0 | 0 | 500 | 9.866e+07 | 9.866e+07 |
+| 02a923d2f6edbc894e76357104e6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.002e+07 | 8.002e+07 |
+| KimballDavies | 27.27 | 27.27 | 27.27 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.757e+07 | 7.981e+07 |
+| brockthebaby | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.733e+07 | 7.735e+07 |
+| A1d29 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 602.5 | 301.2 | 500 | 8.428e+07 | 8.377e+07 |
+| easypredict | 1.449e+04 | 1.449e+04 | 1.449e+04 | 0 | 0 | 0 | 5e+04 | 0 | 3.202e+04 | 3.202e+04 | 50 | 9.94e+07 | 9.94e+07 |
+| 0x6f2628a8 | 1.37 | 1.37 | 1.37 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.122e+07 | 8.123e+07 |
+| 0x01542a21 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.415e+07 | 8.261e+07 |
+| 0x1461cc6e | 9.38 | 9.38 | 9.38 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.39e+07 | 8.39e+07 |
+| manwithahat | 966.9 | 966.9 | 966.9 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.468e+07 | 7.469e+07 |
+| predictorxyz | 59.2 | 59.2 | 59.2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.357e+07 | 8.356e+07 |
+| vrooo0m | 79.48 | 79.48 | 79.48 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.381e+07 | 7.379e+07 |
+| 0xb85e5c96 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.002e+07 | 8.002e+07 |
+| stingo43 | 1,116 | 1,116 | 1,116 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 9.194e+07 | 9.937e+07 |
+| retokloreretpo | 2,967 | 2,967 | 2,967 | 0 | 0 | 0 | 3.022e+04 | 0 | 0 | 0 | 50 | 9.482e+07 | 9.935e+07 |
+| getbipped | 5.142e+04 | 5.142e+04 | 5.141e+04 | 0 | 0 | 0 | 3.3e+05 | 0 | 1.964e+05 | 1.964e+05 | 50 | 9.94e+07 | 9.94e+07 |
+| 0x9066aa36 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.911e+07 | 7.873e+07 |
+| 0x054ec2f0 | 0.1694 | 0.1694 | 0.1694 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.352e+07 | 8.356e+07 |
+| Marketing101 | 1.461e+05 | 1.461e+05 | 1.461e+05 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 9.782e+07 | 9.94e+07 |
+| x6916Cc00AA1c3e75ECf4081DF7c | 6.221e+04 | 6.221e+04 | 6.218e+04 | 1,285 | 21.25 | 0 | 0 | 0 | 5.376e+05 | 4.46e+05 | 50 | 9.94e+07 | 9.94e+07 |
+| Cyclewin | 872.8 | 872.8 | 872.8 | 0 | 0 | 0 | 3.995e+04 | 0 | 1.453e+04 | 1.453e+04 | 500 | 9.94e+07 | 9.94e+07 |
+| D7422D98eA0d5b6Dd942a8eEd1d2 | 986.4 | 986.4 | 986.4 | 0 | 0 | 0 | 2.337e+04 | 0 | 0 | 0 | 50 | 9.897e+07 | 9.94e+07 |
+| AndreasSchm | 1,181 | 1,181 | 1,179 | 0 | 0 | 0 | 4.276e+05 | 0 | 1.304e+04 | 1.304e+04 | 50 | 9.94e+07 | 9.94e+07 |
+| 0xf705fa04 | 7.582e+04 | 7.582e+04 | 7.572e+04 | 0 | 0 | 0 | 0 | 0 | 1.232e+06 | 1.232e+06 | 50 | 9.94e+07 | 9.94e+07 |
+| 0xd189664c | 1.598e+04 | 1.598e+04 | 1.598e+04 | 0 | 0 | 0 | 0 | 0 | 4.61e+05 | 2.305e+05 | 50 | 9.86e+07 | 9.936e+07 |
+| 0xd69be738 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 8.948e+07 | 7.132e+07 |
+| 0xbd027484 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 500 | 7.306e+07 | 7.306e+07 |
+| completion | 1.384e+04 | 1.389e+04 | 1.389e+04 | 0 | 0 | 0 | 0 | 0 | 2.996e+04 | 2.841e+04 | 500 | 9.94e+07 | 9.94e+07 |
+| elPolloLoco | 1.522e+05 | 1.522e+05 | 1.522e+05 | 4,489 | 12.42 | 0 | 0 | 2,401 | 1.126e+05 | 1.117e+05 | 50 | 9.94e+07 | 9.94e+07 |
 
 
-Tier A (38), official basis: within 1% 33, within 2% 36, within 5% 37, median absolute gap 0.11%. Same wallets with unclassified transfers counted as deposits / withdrawals instead: within 1% 27, within 2% 30, within 5% 35, median absolute gap 0.12%. All 42 rows incl. the wallets W1 excluded: within 1% 33, within 2% 36, within 5% 37, median absolute gap 0.11%. Held positions are valued with the Data API, so this is not fully independent of the official numbers.
+Tier A (38), official basis: within 1% 33, within 2% 36, within 5% 38, median absolute gap 0.11%. Same wallets with unclassified transfers counted as deposits / withdrawals instead: within 1% 27, within 2% 30, within 5% 35, median absolute gap 0.12%. All 42 rows incl. the wallets W1 excluded: within 1% 33, within 2% 36, within 5% 38, median absolute gap 0.11%. Held positions are valued with the Data API, so this is not fully independent of the official numbers.
 
 ## Table 20. Outcome-token transfers with non-Polymarket addresses (largest counterparties)
 

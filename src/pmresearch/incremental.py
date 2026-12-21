@@ -222,8 +222,10 @@ class WindowedFetcher:
         try:
             for s, e in slices(run.window_start, run.window_end, self.slice_seconds):
                 q = dict(base_params)
-                if self.start_param and s > 0:
-                    q[self.start_param] = s
+                if self.start_param:
+                    # always send a start: measured 2026-12-21, /v2/activity without one returns only the last ~3
+                    # years (a rolling window); an unbounded run (since 'all') therefore sends start=1
+                    q[self.start_param] = max(s, 1)
                 if self.end_param:
                     q[self.end_param] = e
                 if self.sort_param:
