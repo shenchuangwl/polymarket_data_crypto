@@ -16,10 +16,16 @@ CONVERSION rows. This script checks those rows against the chain.
      (an OrderFilled of the wallet). API rows with no settlement flow are read too, and a random sample of matched
      transactions is re-classed to check the API's type.
   4. --pnl: cash-flow PnL from the full collateral history = balance now + value of positions still held (Data API
-     positions OPEN / REDEEMABLE / MERGEABLE) + withdrawals - deposits. Deposits and withdrawals are plain transfers
-     with non-Polymarket addresses (receipt without OrderFilled); payout distributors (one transaction to 10+
-     addresses) count as income. Counterparty transfers left unclassified are reported as a bound. Compared with the
-     official economic_pnl (/v2/user-stats) and W1's local ledger.
+     positions OPEN / REDEEMABLE / MERGEABLE, one value per token: the OPEN query repeats the other two) +
+     withdrawals - deposits. Deposits and withdrawals are plain transfers with non-Polymarket addresses (receipt
+     without OrderFilled). Income: transfers in transactions that carry a Data API REWARD / REBATE / YIELD /
+     REFERRAL row of the wallet, payments from the Polymarket payout senders in config chain.ops_payers_observed, and
+     other payout distributors (one transaction to 10+ addresses). Payments through the Disperse batch-transfer
+     contract are attributed to the transaction sender; from anyone but a payout sender they are deposits.
+     Counterparty transfers left unclassified are reported as a bound. Compared with the official economic_pnl
+     (/v2/user-stats, whose wallet_income counts only the labelled income: cash_pnl_official_basis drops the rest)
+     and W1's local ledger. --refresh brings the cached transfers up to date first, so the transfers, the held
+     positions and the official numbers are read minutes apart.
 
 Writes --out/settlement_summary.csv, settlement_txs.parquet, settlement_unmatched.csv and, with --pnl, cash_pnl.csv.
 
@@ -38,7 +44,7 @@ import pandas as pd
 
 from pmresearch.chain_receipts import collateral_addresses, infra_addresses
 from wallet_chain_common import DATA, OUT, data_rows, load_wallets, reader
-from wallet_chain_funding import ZERO, cp_profile, fetch_transfers
+from wallet_chain_funding import ZERO, cp_profile, fetch_transfers, refresh_transfers
 
 SETTLE_KEYS = ("ctf", "negrisk_adapter", "negrisk_wrapped_collateral", "auto_redeem_operator", "batch_redeemer_observed",
                "collateral_adapter",
@@ -155,13 +161,15 @@ def api_rows(client, wallet: str, max_pages: int) -> pd.DataFrame:
 
 
 def load_transfers(cr, wallet: str, fund: Path, coll: list[str], settle: dict[str, str], mode: str,
-                   max_pages: int) -> pd.DataFrame:
-    """Collateral transfers of the wallet: the funding cache, a full fetch, or targeted wallet <-> S queries."""
+                   max_pages: int, refresh: bool = False) -> pd.DataFrame:
+    """Collateral transfers of the wallet: the funding cache (brought up to date with refresh), a full fetch, or
+    targeted wallet <-> S queries."""
     frames = []
     for d in ("in", "out"):
         p = fund / "transfers" / f"{wallet}_{d}.parquet"
         if p.exists():
-            frames.append(pd.read_parquet(p))
+            frames.append(refresh_transfers(cr, wallet, d, fund, coll, ("erc20",), max_pages) if refresh and
+                          mode != "targeted" else pd.read_parquet(p))
     if frames and mode != "targeted":
         t = pd.concat(frames, ignore_index=True)
     elif mode == "full":
@@ -255,6 +263,8 @@ def main() -> int:
     ap.add_argument("--out", default=str(OUT / "settlement"))
     ap.add_argument("--api-pages", type=int, default=300)
     ap.add_argument("--max-pages", type=int, default=1500)
+    ap.add_argument("--pnl-deep", nargs="*", default=[], help="--pnl wallets whose receipts are all read (>= $50, no cap)")
+    ap.add_argument("--refresh", action="store_true", help="bring cached transfer histories up to date first")
     ap.add_argument("--unmatched-receipts", type=int, default=1500, help="receipts per wallet for unmatched txs")
     ap.add_argument("--check-matched", type=int, default=40, help="matched txs per wallet re-classed from receipts")
     ap.add_argument("--pnl-receipts", type=int, default=3000)
@@ -275,6 +285,8 @@ def main() -> int:
     settle = {str(cs[k]["address"]).lower(): k for k in SETTLE_KEYS if k in cs}
     tokens = {str(cs[k]["address"]).lower() for k in ("ctf", "position_manager") if k in cs}
     pusd_addr = str(cs["pusd"]["address"]).lower()
+    disperse = str(((cfg.get("chain.third_party") or {}).get("disperse") or {}).get("address", "")).lower()
+    ops = {str(v["address"]).lower() for v in (cfg.get("chain.ops_payers_observed") or {}).values()}
     wrapset = {str(cs[k]["address"]).lower() for k in ("pusd", "collateral_onramp", "collateral_offramp",
                                                       "permissioned_ramp", "pusd_reserve_observed") if k in cs}
     allw = load_wallets(a.wallets_csv)
@@ -292,10 +304,11 @@ def main() -> int:
     jobs = [(w, "cache") for w in resolve(a.wallets or [])] + [(w, "targeted") for w in resolve(a.targeted)] + \
            [(w, "full") for w in resolve(a.full)]
     pnl_set = set(resolve(a.pnl))
+    a.pnl_deep_set = set(resolve(a.pnl_deep))
     summ, tx_rows, unmatched_rows, pnl_rows = [], [], [], []
     for wallet, mode in jobs:
         label = names.get(wallet, wallet[:10])
-        t = load_transfers(cr, wallet, fund, coll, settle, mode, a.max_pages)
+        t = load_transfers(cr, wallet, fund, coll, settle, mode, a.max_pages, a.refresh)
         t = t[t.get("tx_hash", pd.Series(dtype=str)).notna()] if len(t) else t
         if len(t) and "category" in t:
             t = t[(t["category"] == "erc20") & t["contract"].isin(coll)]
@@ -374,7 +387,7 @@ def main() -> int:
               flush=True)
 
         if wallet in pnl_set:
-            pnl_rows.append(cash_pnl(cr, client, wallet, label, t, infra, coll, fund, a, m))
+            pnl_rows.append(cash_pnl(cr, client, wallet, label, t, infra, coll, fund, a, m, ops, disperse))
             print("   cash PnL:", {k: round(v) if isinstance(v, float) else v for k, v in pnl_rows[-1].items()
                                    if k not in ("wallet", "name")}, flush=True)
 
@@ -394,8 +407,37 @@ def main() -> int:
     return 0
 
 
+def held_value(rows: list[dict]) -> float:
+    """Value of the positions still held. The status queries overlap (an OPEN query also returns the rows that are
+    REDEEMABLE or MERGEABLE), so rows are keyed by token id before summing."""
+    by_tok: dict[str, float] = {}
+    for r in rows:
+        key = str(r.get("token_id") or r.get("asset") or r.get("condition_id", "")) + ":" + str(r.get("outcome_index", ""))
+        by_tok[key] = float(r.get("current_value") or 0)
+    return float(sum(by_tok.values()))
+
+
+def income_roles(ext: pd.DataFrame, labelled: set[str], ops: set[str], payers: set[str], disperse: str) -> pd.Series:
+    """Role of each counterparty transfer of the wallet. ext needs direction, cp, payer (cp, or the transaction sender
+    for legs paid out by the Disperse batch-transfer contract), tx_hash and cls (trade / transfer / unclassified).
+    income_labelled: the transaction carries a Data API REWARD / REBATE / YIELD / REFERRAL row of the wallet (what the
+    official wallet_income counts); income_ops: paid by a Polymarket payout sender but without such a row;
+    income_other: another payout distributor (one transaction to 10+ addresses); a Disperse payment from anyone else
+    is funding (a deposit), like any plain transfer."""
+    inbound = ext["direction"] == "in"
+    via_disperse = ext["cp"] == disperse
+    return pd.Series(np.select(
+        [inbound & ext["tx_hash"].isin(labelled), inbound & ext["payer"].isin(ops), ext["cls"] == "trade",
+         inbound & via_disperse, inbound & ext["payer"].isin(payers) & ~via_disperse, ext["cls"] == "transfer"],
+        ["income_labelled", "income_ops", "trade", "funding", "income_other", "funding"], "unclassified"),
+        index=ext.index)
+
+
+INCOME_TYPES = ("REWARD", "MAKER_REBATE", "TAKER_REBATE", "YIELD", "REFERRAL_REWARD")
+
+
 def cash_pnl(cr, client, wallet: str, label: str, t: pd.DataFrame, infra: dict, coll: list[str], fund: Path, a,
-             m: pd.DataFrame) -> dict:
+             m: pd.DataFrame, ops: set[str], disperse: str) -> dict:
     """Balance now + held positions + withdrawals - deposits, from the full collateral history (module doc).
     Deposits and withdrawals: plain transfers with non-Polymarket addresses, plus pUSD mints paid for by someone
     else (V2-era deposits) and unwraps paid out to someone else (classify_settlement)."""
@@ -403,45 +445,68 @@ def cash_pnl(cr, client, wallet: str, label: str, t: pd.DataFrame, infra: dict, 
     balance = float(signed.sum())
     ext = t[~t["cp"].isin(infra) & (t["cp"] != ZERO)].copy()
     txc_p = fund / "tx_class.csv"
-    known = dict(pd.read_csv(txc_p)[["tx_hash", "tx_class"]].values) if txc_p.exists() else {}
-    need = ext[(ext["value"] >= a.pnl_min_usd) & ~ext["tx_hash"].isin(known)]
-    need = need.sort_values("value", ascending=False)["tx_hash"].drop_duplicates().head(a.pnl_receipts).tolist()
+    txc = pd.read_csv(txc_p) if txc_p.exists() else pd.DataFrame(columns=["tx_hash", "tx_class", "tx_from", "tx_to"])
+    known = dict(txc[["tx_hash", "tx_class"]].values)
+    sender = dict(txc[["tx_hash", "tx_from"]].dropna().values)
+    deep = wallet in a.pnl_deep_set
+    min_usd = 50.0 if deep else a.pnl_min_usd
+    need = ext[(ext["value"] >= min_usd) & ~ext["tx_hash"].isin(known)]
+    need = need.sort_values("value", ascending=False)["tx_hash"].drop_duplicates()
+    need = need.tolist() if deep else need.head(a.pnl_receipts).tolist()
+    # Disperse legs: the payer is the transaction sender, so read every such receipt whatever its size
+    need += [h for h in ext.loc[(ext["cp"] == disperse), "tx_hash"].unique() if h not in sender and h not in need]
 
     def one(h):
         try:
             r = cr.receipt(h)
         except Exception:  # noqa: BLE001
-            return h, "error"
+            return h, ("error", None, None)
         if r is None:
-            return h, "missing"
+            return h, ("missing", None, None)
         logs = cr.decoded_logs(r)
-        return h, ("trade" if any(d.get("event_name") in ("order_filled_v1", "order_filled_v2") for d in logs)
-                   else "transfer")
+        k = "trade" if any(d.get("event_name") in ("order_filled_v1", "order_filled_v2") for d in logs) else "transfer"
+        return h, (k, (r.get("from") or "").lower(), (r.get("to") or "").lower())
     with ThreadPoolExecutor(max_workers=a.workers) as ex:
-        known.update(dict(ex.map(one, need)))
+        got = dict(ex.map(one, need))
+    fresh = {h: v for h, v in got.items() if v[0] in ("trade", "transfer")}
+    known.update({h: v[0] for h, v in got.items()})
+    sender.update({h: v[1] for h, v in fresh.items()})
+    if fresh:                                  # keep the classes for later runs (append; read-only elsewhere)
+        add = pd.DataFrame([{"tx_hash": h, "tx_class": v[0], "tx_from": v[1], "tx_to": v[2]} for h, v in fresh.items()])
+        pd.concat([txc, add], ignore_index=True).drop_duplicates("tx_hash", keep="first").to_csv(txc_p, index=False)
     ext["cls"] = ext["tx_hash"].map(known).fillna("unclassified")
-    # payout distributors (rewards, rebates): one transaction to 10+ addresses -> income, not a deposit
+    ext["payer"] = np.where(ext["cp"] == disperse, ext["tx_hash"].map(sender).fillna(disperse), ext["cp"])
+    # payout distributors (rewards, rebates): one transaction to 10+ addresses
     prof_p = fund / "cp_profiles.csv"
     prof = pd.read_csv(prof_p) if prof_p.exists() else pd.DataFrame(columns=["cp", "max_recipients_per_tx"])
-    cand = ext[(ext["direction"] == "in") & (ext["cls"] == "transfer")].groupby("cp").size()
-    cand = [c for c in cand[cand >= 3].index if c not in set(prof["cp"])][:40]
+    inb = ext[(ext["direction"] == "in") & (ext["cp"] != disperse) & ~ext["cp"].isin(ops)]
+    cand = inb.groupby("cp")["value"].agg(["size", "sum"])
+    cand = cand[cand["size"] >= 3].sort_values("sum", ascending=False)
+    cand = [c for c in cand.index if c not in set(prof["cp"])][:40]
     if cand:
         with ThreadPoolExecutor(max_workers=4) as ex:
             new = list(ex.map(lambda c: cp_profile(cr, c, infra, coll, 1), cand))
         prof = pd.concat([prof, pd.DataFrame(new)], ignore_index=True)
         prof.to_csv(prof_p, index=False)
-    payers = set(prof.loc[prof["max_recipients_per_tx"] >= 10, "cp"])
-    ext["role"] = np.select([ext["cls"] == "trade", ext["cp"].isin(payers) & (ext["direction"] == "in"),
-                             ext["cls"] == "transfer"], ["trade", "income", "funding"], "unclassified")
+    payers = set(prof.loc[prof["max_recipients_per_tx"] >= 10, "cp"]) - {disperse}
+    lab_rows = []
+    for typ in INCOME_TYPES:
+        got_rows, _ = data_rows(client, "/v2/activity", {"user": wallet, "type": typ, "sort_direction": "DESC"},
+                                a.api_pages, "data_activity")
+        lab_rows += [r for r in got_rows if str(r.get("type", "")).upper() == typ]
+    labelled = {str(r.get("transaction_hash") or "").lower() for r in lab_rows}
+    ext["role"] = income_roles(ext, labelled, ops, payers, disperse)
     f = ext[ext["role"] == "funding"]
     deposits = float(f.loc[f["direction"] == "in", "value"].sum())
     withdrawals = float(f.loc[f["direction"] == "out", "value"].sum())
     un = ext[ext["role"] == "unclassified"]
     un_in, un_out = float(un.loc[un["direction"] == "in", "value"].sum()), float(un.loc[un["direction"] == "out", "value"].sum())
-    held = 0.0
+    pos_rows = []
     for status in ("OPEN", "REDEEMABLE", "MERGEABLE"):
         rows, _ = data_rows(client, "/v2/positions", {"user": wallet, "status": status}, 50, "data_positions")
-        held += sum(float(r.get("current_value") or 0) for r in rows)
+        pos_rows += rows
+    held = held_value(pos_rows)
+    held_naive = float(sum(float(r.get("current_value") or 0) for r in pos_rows))
     stats = client.request("GET", DATA + "/v2/user-stats", params={"user": wallet}, rate_group="data_general",
                            source="data", endpoint="/v2/user-stats").payload
     atp = ((stats or {}).get("data") or {}).get("all_time_pnl") or {}
@@ -452,17 +517,28 @@ def cash_pnl(cr, client, wallet: str, label: str, t: pd.DataFrame, infra: dict, 
     deposits += mint_dep
     withdrawals += burn_wd
     pnl = balance + held + withdrawals - deposits
-    return {"wallet": wallet, "name": label, "transfers": len(t), "balance_now": balance, "held_positions": held,
+    inc = lambda r: float(ext.loc[ext["role"] == r, "value"].sum())  # noqa: E731
+    ops_unl, other = inc("income_ops"), inc("income_other")
+    disp_dep = float(ext.loc[(ext["role"] == "funding") & (ext["cp"] == disperse) & (ext["direction"] == "in"),
+                             "value"].sum())
+    return {"wallet": wallet, "name": label, "transfers": len(t),
+            "transfers_last_block": int(t["block"].max()) if "block" in t and len(t) else None,
+            "balance_now": balance, "held_positions": held, "held_positions_undeduplicated": held_naive,
             "deposits": deposits, "withdrawals": withdrawals,
-            "income_from_payers": float(ext.loc[ext["role"] == "income", "value"].sum()),
+            "income_from_payers": inc("income_labelled") + ops_unl + other,
+            "income_labelled": inc("income_labelled"), "income_ops_unlabelled": ops_unl, "income_other_payers": other,
+            "deposits_via_disperse": disp_dep,
+            "api_income_rows_usd": float(sum(float(r.get("usdc_size") or 0) for r in lab_rows)),
             "deposits_via_pusd_mint": mint_dep, "withdrawals_via_unwrap": burn_wd,
             "unread_settlement_txs": len(unread), "unread_settlement_net": float(unread["net"].fillna(0).sum()),
-            "unclassified_in": un_in, "unclassified_out": un_out, "cash_pnl": pnl,
+            "unclassified_in": un_in, "unclassified_out": un_out, "receipt_min_usd": min_usd, "cash_pnl": pnl,
             # if every unclassified flow were funding instead of trading:
             "cash_pnl_if_unclassified_funding": pnl + un_out - un_in,
+            # on the official basis: income without a Data API income row left out
+            "cash_pnl_official_basis": pnl - ops_unl - other,
             "official_economic_pnl": atp.get("economic_pnl"), "official_wallet_income": atp.get("wallet_income"),
-            "official_fees_refunded": atp.get("fees_refunded")}
-
+            "official_fees_refunded": atp.get("fees_refunded"), "official_source_block": atp.get("source_block"),
+            "official_timestamp": atp.get("timestamp")}
 
 if __name__ == "__main__":
     raise SystemExit(main())

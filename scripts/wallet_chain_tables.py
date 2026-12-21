@@ -308,33 +308,51 @@ def settlement_tables(d: Path, tier: dict[str, str] | None = None, infra: dict[s
     out += ["Unmatched transactions by receipt class (all wallets):", "", _md(agg), ""]
     if (d / "cash_pnl.csv").exists():
         cp = pd.read_csv(d / "cash_pnl.csv")
-        cp["gap_vs_official"] = (cp["cash_pnl"] / cp["official_economic_pnl"] - 1).map(lambda x: pct(x, 1))
+        if "cash_pnl_official_basis" not in cp:        # files written before the income split
+            cp["cash_pnl_official_basis"] = cp["cash_pnl"]
+        unl = cp["cash_pnl"] - cp["cash_pnl_official_basis"]
+        cp["bound_official_basis"] = cp["cash_pnl_if_unclassified_funding"] - unl
+        cp["gap_vs_official"] = (cp["cash_pnl_official_basis"] / cp["official_economic_pnl"] - 1).map(lambda x: pct(x, 2))
         cp["w1_local_ledger"] = cp["wallet"].map(W1_LOCAL)
-        lo = cp[["cash_pnl", "cash_pnl_if_unclassified_funding"]].min(axis=1)
-        hi = cp[["cash_pnl", "cash_pnl_if_unclassified_funding"]].max(axis=1)
+        lo = cp[["cash_pnl_official_basis", "bound_official_basis"]].min(axis=1)
+        hi = cp[["cash_pnl_official_basis", "bound_official_basis"]].max(axis=1)
         cp["official_within_bound"] = (cp["official_economic_pnl"] >= lo - 1) & (cp["official_economic_pnl"] <= hi + 1)
         out += ["## Table 17. Cash-flow PnL on-chain vs the official economic PnL", "",
                 "cash_pnl = collateral balance now + value of positions still held (Data API OPEN / REDEEMABLE / "
-                "MERGEABLE) + withdrawals - deposits. Deposits / withdrawals = plain transfers (receipt without "
-                "OrderFilled) with non-Polymarket addresses, plus pUSD mints paid by someone else and unwraps paid "
-                "to someone else; payout distributors count as income. Transfers left unclassified (below the "
-                "receipt threshold) give the bound: cash_pnl_if_unclassified_funding. Outcome tokens moved to or "
-                "from other wallets are not valued (see Table 20). w1_local_ledger: W1 table 1, only for the wallets "
-                "W1 could not reconcile.", "",
-                _md(cp[["name", "cash_pnl", "cash_pnl_if_unclassified_funding", "official_economic_pnl",
-                        "gap_vs_official", "official_within_bound", "w1_local_ledger", "deposits", "withdrawals",
-                        "deposits_via_pusd_mint", "balance_now", "held_positions", "income_from_payers",
-                        "unclassified_in", "unclassified_out"]]), ""]
-        g = (cp["cash_pnl"] / cp["official_economic_pnl"] - 1).abs()
-        gb = (cp["cash_pnl_if_unclassified_funding"] / cp["official_economic_pnl"] - 1).abs()
+                "MERGEABLE, one value per token) + withdrawals - deposits. Deposits / withdrawals = plain transfers "
+                "(receipt without OrderFilled) with non-Polymarket addresses, plus pUSD mints paid by someone else "
+                "and unwraps paid to someone else; a payment through the Disperse batch-transfer contract belongs to "
+                "the transaction sender. Income = transfers in transactions with a Data API REWARD / REBATE / YIELD / "
+                "REFERRAL row (labelled), payments from the Polymarket payout senders in config "
+                "chain.ops_payers_observed without such a row (ops_unlabelled) and other payout distributors. The "
+                "official economic_pnl counts only the labelled income, so cash_pnl_official_basis = cash_pnl - "
+                "ops_unlabelled - other payers, and gap_vs_official uses it. bound = the same with transfers left "
+                "unclassified (below the receipt threshold, receipt_min_usd) counted as deposits / withdrawals. "
+                "Outcome tokens moved by plain transfer carry their cost in the official numbers but not in cash "
+                "(Table 21). official_source_block: the block of the official numbers, read in the same run, minutes "
+                "after the transfers (transfers_last_block). w1_local_ledger: W1 table 1, only for the wallets W1 "
+                "could not reconcile.", "",
+                _md(cp[["name", "cash_pnl", "cash_pnl_official_basis", "bound_official_basis",
+                        "official_economic_pnl", "gap_vs_official", "official_within_bound", "w1_local_ledger",
+                        "deposits", "withdrawals", "balance_now", "held_positions", "unclassified_in",
+                        "unclassified_out"]]), ""]
+        inc_cols = [c for c in ["name", "income_labelled", "api_income_rows_usd", "official_wallet_income",
+                                "income_ops_unlabelled", "income_other_payers", "deposits_via_disperse",
+                                "deposits_via_pusd_mint", "held_positions_undeduplicated", "held_positions",
+                                "receipt_min_usd", "transfers_last_block", "official_source_block"] if c in cp]
+        out += ["Table 17b. Income, Disperse deposits, held-position duplicates and snapshot blocks. "
+                "held_positions_undeduplicated = the sum over the three status queries as computed before the fix.",
+                "", _md(cp[inc_cols]), ""]
+        g = (cp["cash_pnl_official_basis"] / cp["official_economic_pnl"] - 1).abs()
+        gb = (cp["bound_official_basis"] / cp["official_economic_pnl"] - 1).abs()
         a = cp["wallet"].str.lower().map(tier or {}).eq("A")
 
         def counts(x):
             return (f"within 1% {int((x < 0.01).sum())}, within 2% {int((x < 0.02).sum())}, within 5% "
                     f"{int((x < 0.05).sum())}, median absolute gap {pct(float(x.median()), 2)}")
-        out += [f"Tier A ({int(a.sum())}): {counts(g[a])}. Same wallets with unclassified transfers counted as "
-                f"deposits / withdrawals instead: {counts(gb[a])}. All {len(cp)} rows incl. the wallets W1 "
-                f"excluded: {counts(g)}. Held positions are valued with the Data API, so this is not fully "
+        out += [f"Tier A ({int(a.sum())}), official basis: {counts(g[a])}. Same wallets with unclassified transfers "
+                f"counted as deposits / withdrawals instead: {counts(gb[a])}. All {len(cp)} rows incl. the wallets "
+                f"W1 excluded: {counts(g)}. Held positions are valued with the Data API, so this is not fully "
                 "independent of the official numbers.", ""]
     if (d / "token_transfers.csv").exists():
         tt = pd.read_csv(d / "token_transfers.csv")
@@ -355,6 +373,36 @@ def settlement_tables(d: Path, tier: dict[str, str] | None = None, infra: dict[s
                                                  "last", "shares_in_trade_receipts", "shares_in_transfer_receipts"]]),
                 ""]
     return out
+
+
+def carry_tables(d: Path) -> list[str]:
+    if not (d / "wallets.csv").exists():
+        return []
+    lg = pd.read_csv(d / "legs.csv")
+    w = pd.read_csv(d / "wallets.csv")
+    lg = lg[lg["plain"]]
+    pairs = (lg.groupby(["sender_name", "receiver_name"])
+             .agg(txs=("tx_hash", "nunique"), tokens=("token_id", "nunique"), shares=("shares", "sum"),
+                  first=("ts", "min"), last=("ts", "max"),
+                  pre_close_legs=("phase", lambda x: int((x != "post").sum())),
+                  post_close_legs=("phase", lambda x: int((x == "post").sum())),
+                  carry_value=("carry_value", "sum"), payout_value=("payout_value", "sum"),
+                  avg_missing_legs=("avg_source", lambda x: int((x == "missing").sum())),
+                  avg_override_legs=("avg_source", lambda x: int((x == "override").sum())))
+             .reset_index().sort_values("first"))
+    pairs["first"], pairs["last"] = pairs["first"].str[:10], pairs["last"].str[:10]
+    cols = ["name", "carry_in_pre", "carry_out_pre", "payout_in_post", "payout_out_post",
+            "predicted_cash_minus_official", "cash_pnl_official_basis", "official_economic_pnl",
+            "cash_minus_official", "residual"]
+    return ["## Table 21. Outcome tokens moved by plain transfer: cost carried in the official PnL", "",
+            "Pairs of wallets (scripts/wallet_chain_carry.py): ERC-1155 transfers whose receipt has no OrderFilled "
+            "and no split / merge / redeem / convert event. Before the market's Gamma closedTime the official "
+            "numbers move the cost with the tokens (carry = shares x the sender's /v2/positions avg_price); after it "
+            "the holder at close is settled at the payout and the receiver's redemption is not counted (payout = "
+            "shares x payout). Predicted cash - official = carry_in_pre - carry_out_pre + payout_in_post - "
+            "payout_out_post; cash and official come from the same cash_pnl run (official basis). avg_override: "
+            "the sender has no position row for that token, the price is passed on the command line (W2_chain.md "
+            "section 9).", "", _md(pairs), "", _md(w[[c for c in cols if c in w]]), ""]
 
 
 def links_b_tables(d: Path) -> list[str]:
@@ -405,6 +453,7 @@ def main() -> int:
     tier = {str(w["wallet"]).lower(): str(w.get("tier") or "") for w in wallets}
     md += settlement_tables(chain / "settlement", tier, infra_addresses(load_config()))
     md += links_b_tables(chain / "links_b")
+    md += carry_tables(chain / "carry")
     Path(a.out).write_text("\n".join(md), encoding="utf-8")
     print(f"written {a.out}")
     return 0

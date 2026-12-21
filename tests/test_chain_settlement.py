@@ -82,3 +82,36 @@ def test_deposit_as_pusd_mint_paid_by_a_router_and_unwrap_paid_to_someone_else()
     merge = [single(PM, W, MODULE, "1", 3.0), single(PM, W, MODULE, "2", 3.0), coll(USDC, ROUTER, PUSD, 3.0),
              coll(PUSD, ZERO, W, 3.0)]
     assert cls(merge)["mint_funded_ext"] == 0
+
+
+def test_held_value_counts_each_token_once():
+    # the OPEN query also returns the MERGEABLE / REDEEMABLE rows: the same token must not be counted twice
+    open_rows = [{"token_id": "1", "outcome_index": 0, "current_value": 30000.0},
+                 {"token_id": "2", "outcome_index": 1, "current_value": 0.0},
+                 {"token_id": "3", "outcome_index": 0, "current_value": 500.0}]
+    mergeable = [{"token_id": "1", "outcome_index": 0, "current_value": 30000.0}]
+    redeemable = [{"token_id": "3", "outcome_index": 0, "current_value": 500.0}]
+    assert wcs.held_value(open_rows + redeemable + mergeable) == pytest.approx(30500.0)
+    assert wcs.held_value([]) == 0.0
+
+
+def test_income_roles_disperse_and_labels():
+    import pandas as pd
+    disperse, ops, dist, stranger = "0x" + "d1" * 20, "0x" + "0b" * 20, "0x" + "0c" * 20, "0x" + "0e" * 20
+    ext = pd.DataFrame([
+        # refund from an ops sender through Disperse, no API income row -> unlabelled ops income
+        {"direction": "in", "cp": disperse, "payer": ops, "tx_hash": "0xa1", "cls": "transfer", "value": 88534.1},
+        # rebate through Disperse with a TAKER_REBATE row -> labelled
+        {"direction": "in", "cp": disperse, "payer": ops, "tx_hash": "0xa2", "cls": "transfer", "value": 634.79},
+        # someone else using Disperse -> a deposit, not income
+        {"direction": "in", "cp": disperse, "payer": stranger, "tx_hash": "0xa3", "cls": "unclassified", "value": 560.3},
+        # a distributor paying 10+ addresses per tx, no row -> other income
+        {"direction": "in", "cp": dist, "payer": dist, "tx_hash": "0xa4", "cls": "transfer", "value": 20.0},
+        # plain transfer out -> withdrawal; a fill -> trade; small unread -> unclassified
+        {"direction": "out", "cp": stranger, "payer": stranger, "tx_hash": "0xa5", "cls": "transfer", "value": 1e5},
+        {"direction": "in", "cp": stranger, "payer": stranger, "tx_hash": "0xa6", "cls": "trade", "value": 50.0},
+        {"direction": "in", "cp": stranger, "payer": stranger, "tx_hash": "0xa7", "cls": "unclassified", "value": 5.0},
+    ])
+    roles = wcs.income_roles(ext, labelled={"0xa2"}, ops={ops}, payers={dist, disperse}, disperse=disperse)
+    assert roles.tolist() == ["income_ops", "income_labelled", "funding", "income_other", "funding", "trade",
+                              "unclassified"]

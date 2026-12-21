@@ -126,9 +126,11 @@ class ChainReader(ChainCollector):
     # ---------------------------------------------------------------- transfers (Alchemy Transfers API)
     def asset_transfers(self, *, from_address: str | None = None, to_address: str | None = None,
                         contracts: list[str] | None = None, category: tuple[str, ...] = ("erc20",),
-                        order: str = "asc", max_pages: int | None = None) -> Iterator[dict]:
-        """alchemy_getAssetTransfers pages (1000 per page). Raises PermissionError if the method is not allowed."""
-        params = {"fromBlock": "0x0", "toBlock": "latest", "category": list(category), "withMetadata": True,
+                        order: str = "asc", max_pages: int | None = None,
+                        from_block: int | None = None) -> Iterator[dict]:
+        """alchemy_getAssetTransfers pages (1000 per page), from `from_block` (default genesis). Raises PermissionError
+        if the method is not allowed."""
+        params = {"fromBlock": hex(from_block or 0), "toBlock": "latest", "category": list(category), "withMetadata": True,
                   "excludeZeroValue": True, "maxCount": hex(1000), "order": order}
         if from_address:
             params["fromAddress"] = from_address

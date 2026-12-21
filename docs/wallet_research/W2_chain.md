@@ -602,8 +602,8 @@
 **仓库里的：**
 
 - `src/pmresearch/chain_receipts.py`：回执解码、挂单或吃单判定、手续费退款、转账历史、所有者读取。
-- 测试：`tests/test_chain_receipts.py`、`tests/test_chain_settlement.py`。
-- 脚本：`scripts/wallet_chain_roles.py`、`wallet_chain_orders.py`、`wallet_chain_funding.py`、`wallet_chain_settlement.py`、`wallet_chain_links.py`、`wallet_chain_tables.py`、`wallet_chain_common.py`。
+- 测试：`tests/test_chain_receipts.py`、`tests/test_chain_settlement.py`、`tests/test_chain_carry.py`。
+- 脚本：`scripts/wallet_chain_roles.py`、`wallet_chain_orders.py`、`wallet_chain_funding.py`、`wallet_chain_settlement.py`、`wallet_chain_links.py`、`wallet_chain_carry.py`、`wallet_chain_tables.py`、`wallet_chain_common.py`。
 - `docs/wallet_research/chain_wallets.csv`、`W2_chain_tables.md`。
 
 **本地的（不进仓库）：**
@@ -614,6 +614,8 @@
   - `orders_e1/`、`orders_a1/`、`orders_b/`；
   - `funding/`：转账、对手方分类、链接、公私判断，以及 `lookups/` 下被引用地址的存档；
   - `settlement/`：结算核对、现金流盈亏、持仓转移；
+  - `settlement_groups/`：接力链和 rwo 组里不在样本中的 4 个钱包（0xd49c4579、0xb68a63、0x49cd41c0、0xf6943e5e）的现金流盈亏；
+  - `carry/`：普通代币转账的逐笔记录（`legs.csv`）和按钱包、按组的对账（`wallets.csv`）；
   - `links_b/`：B 层和 0x06dc5182 的逐对查询、窗口对手方、画像。
 
 **重跑步骤：**
@@ -629,11 +631,21 @@
 .venv/bin/python scripts/wallet_chain_funding.py --wallets <A 层 38 个> --max-pages 1500
 .venv/bin/python scripts/wallet_chain_funding.py --wallets <B 层 10 个> --owners-only
 .venv/bin/python scripts/wallet_chain_funding.py --lookup <表 15 的地址>
-.venv/bin/python scripts/wallet_chain_settlement.py --wallets <A 层 38 个> --targeted gabagool22 0x1979ae6b7e6534de9c4539d0c205e582ca637c9d --full <W1 排除的 4 个> --pnl <A 层 38 个> <W1 排除的 4 个> --pnl-min-usd 500 --pnl-receipts 1500
+.venv/bin/python scripts/wallet_chain_settlement.py --refresh --wallets <A 层 38 个> --targeted gabagool22 0x1979ae6b7e6534de9c4539d0c205e582ca637c9d --full <W1 排除的 4 个> --pnl <A 层 38 个> <W1 排除的 4 个> --pnl-deep <未分类转账超过官方盈亏 1% 的 17 个> --pnl-min-usd 500 --pnl-receipts 1500
+.venv/bin/python scripts/wallet_chain_settlement.py --refresh --full <组里的 4 个> --pnl <组里的 4 个> --pnl-deep <组里的 4 个> --out reports/generated/wallet_research/chain/settlement_groups
+D49=0xd49c4579bbc25d1d1a26a1976c9576d806c98150; D69=0xd69be738370bc835e854a447f2a8d96619f91ed8; BD0=0xbd027484ac08dd72d33de877fdb7b1d1fc59aba7
+B68=0xb68a63d94676c8630eb3471d82d3d47b7533c568; F70=0xf705fa045201391d9632b7f3cde06a5e24453ca7; RWO=0xd189664c5308903476f9f079820431e4fd7d06f4
+SRC=0x49cd41c041284f2cb2fcf176265c769458c495e8; OWN=0x397a89e36d2004295c5de5e9698d96eb477f0c6c; F69=0xf6943e5e4a8241acf0f13dc6cef85c077e537583
+TOK=68337896395671183192954001699139768039731495426480152848704810459668774551111
+.venv/bin/python scripts/wallet_chain_carry.py --pairs $D49:$D69 $D69:$BD0 $BD0:$B68 $B68:$F70 $SRC:$RWO $SRC:$OWN $OWN:$RWO $F69:$RWO $RWO:$F69 $SRC:$F69 $F69:$SRC \
+  --group relay_chain=$D49,$D69,$BD0,$B68,$F70 relay_chain_from_d69=$D69,$BD0,$B68,$F70 rwo_group=$RWO,$SRC,$F69 \
+  --avg-override $D49:$TOK=88.88/403.99 $D69:$TOK=88.88/403.99 $BD0:$TOK="(6587.51+88.88)/26255.17"
 .venv/bin/python scripts/wallet_chain_settlement.py --tokens 0xd69be738370bc835e854a447f2a8d96619f91ed8 0xbd027484ac08dd72d33de877fdb7b1d1fc59aba7 0xb68a63d94676c8630eb3471d82d3d47b7533c568 0xf705fa045201391d9632b7f3cde06a5e24453ca7 0xd189664c5308903476f9f079820431e4fd7d06f4 HaileyWelch --max-pages 800
 .venv/bin/python scripts/wallet_chain_links.py --targets 0x06dc51826bc524d9a83770e7de9dd7e005b04524 <B 层 10 个> --profile 0x06dc51826bc524d9a83770e7de9dd7e005b04524
 .venv/bin/python scripts/wallet_chain_tables.py --orders orders_e1 orders_a1 orders_b
 ```
+
+`--avg-override`：代币 68337896…（"Will Bitcoin reach $120,000 by December 31, 2025?" 的 No，Gamma 和 `/v2/positions` 都查不到）的成本按活动记录推算：0xd49c4579、0xd69be7 按 88.88/403.99（0xd49c4579 买入 403.99 份花 88.88），0xbd0274 按 (6587.51+88.88)/26255.17（自己买入 25,851.18 份花 6,587.51，加上继承的 403.99 份）。
 
 订单还原的市场从角色抽样里随机选取。本文用的是 B 层改成按小时抽样之前的那份抽样，所以重跑时市场会略有不同。
 

@@ -64,10 +64,20 @@ def fetch_transfers(cr, addr: str, direction: str, out: Path, contracts: list[st
     p = out / "transfers" / f"{addr}_{direction}.parquet"
     if p.exists() and not force:
         return pd.read_parquet(p)
+    rows, truncated = _transfer_rows(cr, addr, direction, contracts, categories, max_pages, None)
+    d = pd.DataFrame(rows)
+    d["truncated"] = truncated
+    p.parent.mkdir(parents=True, exist_ok=True)
+    d.to_parquet(p, index=False)
+    return d
+
+
+def _transfer_rows(cr, addr: str, direction: str, contracts: list[str], categories: tuple, max_pages: int,
+                   from_block: int | None) -> tuple[list[dict], bool]:
     kw = {"to_address": addr} if direction == "in" else {"from_address": addr}
     rows, truncated = [], False
     for x in cr.asset_transfers(contracts=contracts if categories == ("erc20",) else None, category=categories,
-                                max_pages=max_pages, **kw):
+                                max_pages=max_pages, from_block=from_block, **kw):
         if x.get("_truncated"):
             truncated = True
             break
@@ -78,9 +88,25 @@ def fetch_transfers(cr, addr: str, direction: str, out: Path, contracts: list[st
                      "asset": x.get("asset"), "category": x.get("category"),
                      "contract": (rc.get("address") or "").lower(), "value": float(x.get("value") or 0),
                      "unique_id": x.get("uniqueId")})
-    d = pd.DataFrame(rows)
-    d["truncated"] = truncated
-    p.parent.mkdir(parents=True, exist_ok=True)
+    return rows, truncated
+
+
+def refresh_transfers(cr, addr: str, direction: str, out: Path, contracts: list[str], categories: tuple,
+                      max_pages: int) -> pd.DataFrame:
+    """Bring a cached transfer history up to date: re-read from the newest cached block on and append the new rows
+    (deduplicated by Alchemy's uniqueId). Without a cache, fetch everything."""
+    p = out / "transfers" / f"{addr}_{direction}.parquet"
+    if not p.exists():
+        return fetch_transfers(cr, addr, direction, out, contracts, categories, max_pages, False)
+    old = pd.read_parquet(p)
+    start = int(old["block"].max()) if len(old) and "block" in old else 0
+    rows, truncated = _transfer_rows(cr, addr, direction, contracts, categories, max_pages, start)
+    if not rows:
+        return old
+    new = pd.DataFrame(rows)
+    new["truncated"] = bool(old["truncated"].any()) if "truncated" in old and len(old) else truncated
+    d = pd.concat([old, new], ignore_index=True)
+    d = d.drop_duplicates("unique_id", keep="first") if "unique_id" in d else d.drop_duplicates()
     d.to_parquet(p, index=False)
     return d
 
