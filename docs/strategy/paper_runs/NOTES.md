@@ -225,3 +225,11 @@ Daily loss stops on 12-20 (each stop is per variant, UTC day, settled PnL by rou
 - r2_taker_5m's chunk from 12:41 logged 58 websocket reconnects (42 and 17 in its two previous chunks; the other loops 0 to 7). Orders and fills continued (239 / 241). Watch at the next checks.
 - r2_maker_5m has been on the daily loss stop since about 07:00 (-59.17 for 12-21).
 - Totals: maker 732 rounds -255.48 (-3.68 c/share, t -2.02); taker 1,550 rounds -178.49 (-1.15, t -0.98); skip60 931 rounds -107.51 (-1.15, t -0.73).
+
+## 2026-12-23 18:38 UTC: gap of about 39 hours (machine down)
+
+- The machine stopped at about 2026-12-22 03:25 UTC and came back at 2026-12-23 18:37 (uptime 0 min at the check). The last events of all three loops are 03:23 to 03:25 on 12-22, the minute the keepalive window ended (03:25:48); the next renewal did not happen, and the seven scheduled checks from 12-22 06:37 to 12-23 18:37 reached this session only after the restart. Cause not known; inference: the session was suspended when its keepalive task ended. The disk survived (DuckDB, raw archives, chunk files, .venv).
+- Lost: no paper data from 2026-12-22 03:25 to 2026-12-23 18:38 UTC (about 39 h, roughly 470 five-minute rounds per variant and asset not seen). Nothing recorded before 03:25 was lost; the interrupted chunks (12-22 00:21 to 00:46 starts) were exported by this check.
+- paper_check.sh restarted all three loops at 18:38 (new chunks) and a new keepalive window was started at 18:39.
+- 12-22 up to the stop: taker 71 rounds -53.70 and skip60 75 rounds -53.04 (both had reached the daily loss stop), maker 130 rounds -36.45.
+- Totals now: maker 862 rounds -291.93 (-3.56 c/share, t -2.14); taker 1,631 rounds -235.38 (-1.44, t -1.27); skip60 1,006 rounds -160.55 (-1.60, t -1.06). The summary lists 0 filled positions not settled; the mid-term report (first check after 12-25) runs paper-report --settle as planned.
