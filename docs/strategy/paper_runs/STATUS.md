@@ -1,14 +1,16 @@
 # Paper run status
 
-Last check: 2026-12-23T18:38:40Z. Simulation only (no orders, no keys).
+Last check: 2026-12-23T22:55:28Z. Simulation only (no orders, no keys).
 
-- r2_maker_5m: 18 chunks; latest 20261222T003532Z (reconnects 18, orders 134, fills 335); all chunks: rounds filled 862, pnl -291.93 USDC, -3.56 cents/share, t -2.14
-- r2_taker_5m: 18 chunks; latest 20261222T004554Z (reconnects 15, orders 36, fills 36); all chunks: rounds filled 1631, pnl -235.38 USDC, -1.44 cents/share, t -1.27
-- r2_taker_5m_skip60: 8 chunks; latest 20261222T002108Z (reconnects 19, orders 59, fills 59); all chunks: rounds filled 1006, pnl -160.55 USDC, -1.60 cents/share, t -1.06
+**Stopped early by the user on 2026-12-23** (planned end was 2027-01-01). Last saved snapshot 22:54:23 UTC; the three paper processes ended by 22:55:17 UTC. Loops, keepalive and the 6-hourly scheduled check are stopped. Positions held at the stop were settled afterwards with `paper-report --settle`. See NOTES.md, 2026-12-23 22:55.
 
-Findings: machine booted 1 min ago (loops stopped while it was down); keepalive: no background task running; restarted: r2_taker_5m loop was not running; stale: r2_taker_5m last flush 141148s ago (reports/generated/paper/r2_taker_5m/20261222T004554Z/); restarted: r2_maker_5m loop was not running; stale: r2_maker_5m last flush 141171s ago (reports/generated/paper/r2_maker_5m/20261222T003532Z/); restarted: r2_taker_5m_skip60 loop was not running; stale: r2_taker_5m_skip60 last flush 141134s ago (reports/generated/paper/r2_taker_5m_skip60/20261222T002108Z/)
+- r2_maker_5m: 19 chunks; latest 20261223T183841Z (reconnects 2, orders 202, fills 355); all chunks: rounds filled 1007, pnl -325.32 USDC, -3.40 cents/share, t -2.23
+- r2_taker_5m: 19 chunks; latest 20261223T183841Z (reconnects 3, orders 203, fills 205); all chunks: rounds filled 1834, pnl -198.28 USDC, -1.08 cents/share, t -1.02
+- r2_taker_5m_skip60: 9 chunks; latest 20261223T183841Z (reconnects 1, orders 199, fills 201); all chunks: rounds filled 1205, pnl -182.98 USDC, -1.52 cents/share, t -1.13
 
-Keepalive: keepalive started 2026-12-22T01:27:48Z, ends about 2026-12-22T03:25:48Z.
+Findings: keepalive: no background task running (stopped on purpose with the run)
+
+Keepalive: last window started 2026-12-23T22:35:20Z; stopped at 22:52 UTC with the run.
 Variant added: r2_taker_5m_skip60 (R2 taker, enters only with 240 s or less left in a 5-minute round), started 2026-12-20 06:14:30 UTC, code commit 8de153d; compare with r2_taker_5m from 2026-12-21 00:00 UTC (NOTES.md 2026-12-20 06:14).
 Combined results: paper_summary.md (all chunks, per UTC day).
 Run notes (kept by hand): NOTES.md.

@@ -233,3 +233,18 @@ Daily loss stops on 12-20 (each stop is per variant, UTC day, settled PnL by rou
 - paper_check.sh restarted all three loops at 18:38 (new chunks) and a new keepalive window was started at 18:39.
 - 12-22 up to the stop: taker 71 rounds -53.70 and skip60 75 rounds -53.04 (both had reached the daily loss stop), maker 130 rounds -36.45.
 - Totals now: maker 862 rounds -291.93 (-3.56 c/share, t -2.14); taker 1,631 rounds -235.38 (-1.44, t -1.27); skip60 1,006 rounds -160.55 (-1.60, t -1.06). The summary lists 0 filled positions not settled; the mid-term report (first check after 12-25) runs paper-report --settle as planned.
+
+## 2026-12-23 22:55 UTC: run stopped early (user's decision)
+
+- After the 39-hour gap the user chose to stop the paper runs (「停掉模拟盘」, relayed 22:50 UTC). Planned end was 2027-01-01.
+- 22:51 UTC: scheduled check trig_015nwUixDPPwnZN6KUiTxtGY disabled (not deleted) and the keepalive task stopped, so nothing restarts the loops.
+- The three loop scripts were stopped right after their 22:54:21-22:54:23 snapshots. The paper processes did not exit on SIGINT (sent twice); they exited on SIGTERM by 22:55:17. Up to about 1 minute after the last snapshot was not saved.
+- The last chunks (20261223T183841Z) were exported with `paper_check.sh 2026-12-22 --no-push` (a past date, so it restarts no loop), and the combined summary was rebuilt with `paper-report --settle`: 26 markets checked, 0 filled positions left unsettled.
+- Data covered: r2_taker_5m and r2_maker_5m from 2026-12-18 17:52 UTC, r2_taker_5m_skip60 from 2026-12-20 06:14, all to 2026-12-23 22:54, with no data 2026-12-22 03:25 to 2026-12-23 18:38.
+- 12-23 (18:38 to 22:54): taker 203 rounds +37.10, maker 145 rounds -33.39, skip60 199 rounds -22.43.
+- Final totals (settled, per share = 100 x PnL / shares bought; t from per-round PnL clustered by round end):
+  - r2_maker_5m: 1,007 filled rounds of 1,354 ordered, -325.32 USDC, -3.40 c/share, -0.040 per USDC, -0.323 per round (se 0.145), t -2.23.
+  - r2_taker_5m: 1,834 of 1,838, -198.28 USDC (fees 47.85), -1.08 c/share, -0.013 per USDC, -0.108 per round (se 0.105), t -1.02.
+  - r2_taker_5m_skip60: 1,205 of 1,210, -182.98 USDC (fees 29.08), -1.52 c/share, -0.018 per USDC, -0.152 per round (se 0.135), t -1.13.
+- Against the backtest (stage_f_strategy_report.md section 3, 2026-11-16 to 12-17): R2 taker +0.99 c/share (t 0.66), R2 maker -0.82 (t -0.47). Both paper results are lower; none is significantly different from zero except maker (t -2.23). The run is about 5 days, so this is weak evidence.
+- Same days for skip60 and taker (12-21 to 12-23, simple sums of the daily rows): taker 1,119 rounds -68.67 USDC (-0.61 c/share), skip60 1,062 rounds -126.08 (-1.19 c/share). Skip60 did not do better here; no t value computed for this split.
