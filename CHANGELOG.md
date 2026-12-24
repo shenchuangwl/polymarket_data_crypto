@@ -10,6 +10,10 @@
 - 高盈利钱包研究（链上核对和 W4 现货价格，只读 Polygon 节点）：`scripts/wallet_chain_evidence.py` 按钱包读链上日志（每次 10 个区块，地址放在索引位，不限定合约），和公开接口逐笔对照，测挂单和吃单、钱包自己的拆分、合并、转换和手续费退款；`scripts/w4_chainlink_spot.py` 读 Polygon 上 Chainlink 的 BTC、ETH、SOL、XRP 价格（经 Multicall3 批量调用代理合约的查询函数，中午窗口读 AnswerUpdated 日志），输出每 5 分钟价格和每天美东 11:50 到 12:10 的全部更新。两个脚本只发只读调用，节点地址只从环境变量读取，不打印、不写入。
 - 高盈利钱包研究（阶段 W4 第一段，只做模拟）：`pmresearch/ladder_model.py` 给日线「某日是否高于某价」多档位市场建现货价格模型（不带漂移的对数正态，波动率用 5 分钟收益的指数加权估计，另有波动率倍数和厚尾成分），参数逐季度只用过去的校准点按对数损失选；附规则回放（每个档位一次、按结算日聚类的 t 值）、用各档结算结果检验现货来源偏差的基差检验，以及模拟数据生成。`scripts/wallet_w4_p2.py` 提供模拟数据自检（`selfcheck`）和拿到现货文件后的正式运行（`run --spot`）；`tests/test_ladder_model.py` 7 个测试。
 - 高盈利钱包研究（阶段 W3，只读公开接口）：`scripts/wallet_w3_fetch.py` 抓全市场的公开吃单成交：日线「某日是否高于某价」多档位市场（从 Gamma 按事件取全部档位）、涨跌盘收盘前后几分钟、完整的 15 分钟和 1 小时轮次（与 `market_trades` 同格式，可直接给 `strategy-backtest` 回放）；并发请求，存档写入加锁，已缓存的市场跳过。`scripts/wallet_w3_tests.py` 把每笔成交看成「拿到热门的一方」，按热门价格、离结算时间、挂单/吃单统计胜率和每份收益（按结算日或轮次聚类的标准误），并做三组检验：深度价内档位（含与 P2 地址的同格对比、条件检验和代理规则）、收盘后买已定赢家（按月的金额、价格和卖出钱包数）、两边挂单（价格碰到即成交的上限模型，以及 R1 回放按月汇总）；另按策略代码汇总官方累计盈利序列的持续性。
+- 高盈利钱包研究（链上核对第三轮，只读）：`scripts/wallet_chain_carry.py` 对给定的“发送方 → 接收方”钱包对，读普通 ERC-1155 转账（回执里没有成交、也没有拆分合并赎回转换事件），按 Gamma 的 closedTime 分成市场关闭前和关闭后：关闭前按发送方 `/v2/positions` 的 avg_price 计转移成本，关闭后按兑付价计；再和 `cash_pnl.csv` 同一次运行的官方数对账（现金流 − 官方 = 转入成本 − 转出成本 + 关闭后转入兑付 − 关闭后转出兑付），可按组合计。`scripts/wallet_chain_settlement.py` 新增 `--refresh`（先把缓存的转账历史补到最新区块，使转账、持仓和官方数在几分钟内读完）和 `--pnl-deep`（这些钱包 ≥50 美元的回执全部读完、不设上限）；`wallet_chain_funding.refresh_transfers` 从缓存的最新区块往后增量读取。结果写进 `docs/wallet_research/W2_chain.md` 第 11.6 到 11.8 节和表 21。
+- 高盈利钱包研究（链上核对第三轮补充，只读）：`scripts/wallet_chain_carry.py --scan` 不用事先知道钱包对，直接扫一个钱包的全部 ERC-1155 转账（只看 CTF 和 V3 持仓合约），去掉 Polymarket 合约和零地址，再去掉带有该钱包 Data API 活动记录的交易，剩下的读回执找普通转账；发送方成本按 `/v2/positions?user=&condition=&status=` 逐个市场查。`scripts/wallet_chain_markets.py` 逐个市场比较活动记录的现金流加持有现值和官方 `/v2/positions` 的已实现加未实现盈亏，先按交易把活动记录和链上抵押品流水对上（链上有成交、活动接口没有的记为漏记，同一笔金额不同的记为金额差，按所在市场加回），再把钱包级差距拆成：官方没有持仓行、有持仓行但买入份额为 0、官方买入份额对不上（且该市场两边差 50 美元以上）、其他、官方持仓 vs user-stats；有转换的事件不归入前三类。user-stats 和持仓一起读、一起缓存（`--fresh` 重读）。结果写进 `W2_chain.md` 第 11.9 节和表 22、23。`--scan` 对多个钱包一起扫时去掉重复的转账；市场关闭后转来、不需要成本的转账记为 not_needed；扫描结果有缓存，`--rescan` 重读。
+- 高盈利钱包研究（链上核对第二轮，只读）：`scripts/wallet_chain_settlement.py` 把 Data API 的拆分、合并、赎回、转换记录按交易和链上结算资金流（CTF、NegRiskAdapter 及其包装抵押品、V2 适配器、V3 模块、批量赎回、pUSD 铸造）逐笔对上，对不上的按回执分类（先看结算合约自己的事件，再看钱包的持仓和抵押品流向）；`--pnl` 用全部抵押品转账算链上现金流盈亏（余额 + 持仓现值 + 提现 − 充值，V2 以后由别人付款铸给钱包的 pUSD 算充值）并与官方 `economic_pnl` 比较；`--tokens` 列出和非 Polymarket 地址之间的持仓转移。`scripts/wallet_chain_links.py` 对读不完全部历史的钱包（B 层、样本外地址）逐对查询它和所有已知地址之间的转账、读所有者地址和首末交易日附近的转账，并给样本外地址做交易画像。结果写进 `docs/wallet_research/W2_chain.md` 第 11 节和表 16 到 20。
+- 高盈利钱包研究（链上核对，只读）：`pmresearch/chain_receipts.py` 读交易回执（缓存在 `data/chain_receipts/`），按交易所源码的事件语义判断钱包每个订单是挂单还是吃单（订单的 OrderFilled 里 `taker` 等于发出事件的合约就是吃单），给出对手方及其各自的成交额、订单被收的手续费和 V1 费用模块（exchange-fee-module）在同一笔交易里的退款（净手续费）；另读抵押品转账历史（`alchemy_getAssetTransfers`）和钱包所有者（Safe `getOwners()`、`owner()`）。四个脚本：`scripts/wallet_chain_roles.py` 抽样核对推断的挂单/吃单（A 层按天、B 层按小时抽样，按笔数加权，按天或小时聚类的区间），`scripts/wallet_chain_orders.py` 按订单哈希还原订单（限价、成交次数、离开盘和结束的秒数、对手方），`scripts/wallet_chain_funding.py` 查资金来源、去向和钱包间转账（用回执区分成交结算与普通转账，按对手方自身的活跃度排除交易所、路由和奖励发放地址），`scripts/wallet_chain_tables.py` 生成证据表 `docs/wallet_research/W2_chain_tables.md`。输入名单 `docs/wallet_research/chain_wallets.csv`，报告 `docs/wallet_research/W2_chain.md`。
 - 高盈利钱包研究（阶段 W2，只读公开接口）：`scripts/wallet_fill_timing.py` 统计每笔买入离市场结束的秒数及各时段的胜率和每份盈亏；`scripts/wallet_markout.py` 抽样看成交后 10 秒、60 秒、300 秒和结算时同一结果的价格（按市场取公开成交记录，并发请求，存档写入加锁）；`scripts/wallet_w2_evidence.py` 用画像结果生成每个地址的证据卡和带人工归类的汇总表。
 - 高盈利钱包研究（阶段 W1，只读公开接口）：`scripts/wallet_candidates.py` 从全部历史 Crypto 排行榜和官方统计生成候选名单、官方日序列和高频钱包的 3 天窗口；`scripts/fetch_wallet_window.py` 只抓窗口内的成交；`scripts/wallet_sample.py` 对账、算 Crypto 占比（另加一组补充关键词，不改已存的市场分类）、可观测指标和估计的吃单比例，并生成报告表格。
 - **策略引擎**（`pmresearch/strategy/`，只模拟，不签名、不下单、不需要密钥）：阶段 D、E 的规则写成代码。
@@ -79,6 +83,11 @@
 - `pnl`、`metrics`、`features` 改为逐个钱包处理：30 个钱包共 500 万行 activity 一次性载入时进程因内存不足被系统终止。现在
   内存取决于最大的单个钱包（实测峰值约 6.5 GB）。`metrics` 对所有钱包使用同一个 as_of 时间。
 ### 变更
+- JSON-RPC 方法白名单加入只读的 `eth_getTransactionReceipt`、`eth_getCode`、`eth_call`（只用于 `getOwners()`、`owner()`）和 `alchemy_getAssetTransfers`。
+- `chain.contracts` 加入 py-sdk `environments.py` 列出的 `exchange_v3`（0xe3333700…）、`position_manager`、`protocol_v2_router`、各 module、存款钱包工厂/beacon/实现、`proxy_implementation` 和 `relay_hub`；`exchange_v3` 发出与 V2 相同的 OrderFilled / OrdersMatched / FeeCharged，已加入这三个事件的合约列表，`position_manager` 加入 TransferSingle / TransferBatch。此前 2026-12 经 `exchange_v3` 成交的记录会被漏掉。
+- `chain.contracts` 加入链上观察到的 V1 费用模块 `fee_module_v1`、`negrisk_fee_module_v1`（`verified: false`，地址未见于官方列表），`chain.events` 加入 `fee_refunded_v1`（exchange-fee-module @1a3c31c 的 `FeeRefunded`）；`decode_log` 解码该事件。
+- `chain` 配置新增 `third_party.disperse`（Disperse 批量转账合约，按字节码里的三个函数选择器确认）和 `ops_payers_observed`（链上观察到的 Polymarket 运营付款地址：奖励、挂单和吃单返佣、yield 发放地址，给它们打钱的上游地址，以及经 Disperse 发款的运营 EOA；均 `verified: false`）。`ChainReader.asset_transfers` 增加 `from_block`。
+- `chain.contracts` 加入 neg-risk-ctf-adapter @f78b35b `addresses.json` 列出的包装抵押品、operator、vault、UMA 适配器和费用模块，NegRiskAdapter 源码里的 NO 代币销毁地址 `negrisk_no_token_burn`（0xa5ef39c3…，转换时 NO 代币转到这里，此前会被当成普通对手方），以及链上观察到的 pUSD 储备、两个批量赎回合约（均 `verified: false`）；`chain.events` 加入 NegRiskAdapter 的 PositionSplit / PositionsMerge / PositionsConverted / PayoutRedemption，`decode_log` 解码这四个事件。
 - 钱包抓取放宽：`phases.wallet_fetch_max_pages` 由 20 改为 1000（抽样中最重的钱包全部历史约 500 页 activity）；
   `incremental.trades_slice_seconds` 由 7 天改为 30 天（空分片也要花 1 页，180 天由 26 片减为 6 片）。
 - `run-phase 3` 按 `phases.wallet_since`（默认 `all`）抓取全部历史，因为评分要求盈亏能与 API 的全部历史对账；并在之后执行
@@ -88,6 +97,15 @@
 
 ### 修正
 - 日线档位的价格解析漏了「K」：「$112K」被读成 112（2025-08 到 09 月 3 个 BTC 事件、25 个档位）。解析改为集中在 `ladder_model.parse_strike`（支持 K、M），W3 抓取、W3 检验和 W4 回放都用它，并在载入时按题目重新解析；W3 的结果不受影响（那几天整组档位都用 K 写法，比例不变）。`scripts/wallet_w4_p2.py run --spot` 可以接受多个现货文件。
+- `scripts/wallet_chain_settlement.py` 的链上现金流盈亏：
+  - 持仓现值算了两次：`/v2/positions` 的 OPEN 查询已包含 REDEEMABLE 和 MERGEABLE 的行，三次查询的 current_value 直接相加。现按 token 去重（rwo 多算 230,500，0x6916cc 约 9 万）。
+  - 经批量转账合约 Disperse（0xd152f549…，谁都能调用）付来的钱，转账日志的付款方是合约本身，被“一笔付给 10 个以上地址”的规则一律算成收入。现按回执的交易发起人认定付款方：Polymarket 运营方付款算收入，其余算充值。收入再按是否有 Data API 的 REWARD / REBATE / YIELD / REFERRAL 记录分开，没有记录的（例如 HaileyWelch 的 88,534 美元退款）官方不计，另给 `cash_pnl_official_basis`。
+  - 回执分类此前没有写回 `funding/tx_class.csv`，重跑不能复现；现在追加写回。付款方候选不再只看已分类为转账的对手方，yield 发放地址这类小额付款方也会被识别。
+  - `cash_pnl.csv` 增加官方数的区块（`official_source_block`）和转账快照的最后区块，只和同一次运行读到的官方数比较。
+  - 经 Polygon PoS 跨链桥由零地址铸给钱包的 USDC.e 算作充值（`deposits_via_bridge`）；经 Disperse 付款但回执没读到、不知道发起人的，记为未分类，不算充值。
+  - 结算核对的输出（`settlement_summary.csv`、`settlement_txs.parquet`、`settlement_unmatched.csv`、`cash_pnl.csv`）按钱包合并：部分重跑只替换本次的钱包。
+- `/v2/activity` 不带 `start` 参数时只返回查询时刻往前约 3 年的记录（2026-12-21 实测，界线每天往后移）。`incremental.WindowedFetcher` 抓全历史（`since: all`）时原来不发 `start`，现在总发（全历史发 `start=1`）；链上脚本的 `wallet_chain_common.data_rows` 查 `/v2/activity` 时也默认带 `start=1`。第二轮"接口漏掉 46 笔结算"就是这个原因；W1 里 completion、elPolloLoco 缺 2023-08 到 12 的记录，2026-12-24 决定不重抓，作为已知限制。
+- `wallet_chain_funding.py` 写 `tx_class.csv` 改为合并，不再覆盖链上现金流脚本追加的分类；`refresh_transfers` 在增量读取被翻页上限截断时也标为截断。`wallet_chain_carry.py`：回执读不到的转账不计入转移成本；组的合计按成员名单取现金和官方数，有成员缺数时残差留空。
 - `dq` 在真实数据上崩溃：DuckDB 的可空整数列返回 `pd.NA`，原先用 `x == x` 判断缺失值会抛 `TypeError: boolean value of NA is ambiguous`。`dq`、`pnl` 与 CLI 中同类判断统一改用 `pd.notna`。
 - `dq` 结果写 Parquet 失败：截断检查把运行状态字符串（如 `run_capped`）写进 `value`/`threshold` 列，与数值混在一起。现在这两列只要含非数值就整列按文本写出。
 - **PnL 手续费**：实测 `/v2/activity` 的 TRADE 行没有手续费字段，但 `usdc_size` 已含手续费（买入 = 数量×价格 + 手续费，

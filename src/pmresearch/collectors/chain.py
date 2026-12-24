@@ -189,6 +189,17 @@ def decode_log(log_obj: dict, topic_map: dict[str, str], collateral_scale: float
     elif name == "payout_redemption" and len(w) >= 3 and len(topics) >= 4:
         out.update(redeemer=_addr(topics[1]), collateral_token=_addr(topics[2]), parent_collection_id=topics[3],
                    condition_id="0x" + f"{w[0]:064x}", index_sets=_uint_array(w, w[1]), payout=w[2] / collateral_scale)
+    elif name == "fee_refunded_v1" and len(w) >= 2 and len(topics) >= 4:
+        # exchange-fee-module: refund of the part of an order's fee above the operator's intent (id 0 = collateral)
+        out.update(order_hash=topics[1], to=_addr(topics[2]), fee_charged_raw=int(topics[3], 16), token_id=str(w[0]),
+                   refund_raw=w[1], refund_in="collateral" if w[0] == 0 else "shares")
+    elif name in ("negrisk_position_split", "negrisk_positions_merge") and len(w) >= 1 and len(topics) >= 3:
+        out.update(stakeholder=_addr(topics[1]), condition_id=topics[2], amount=w[0] / collateral_scale)
+    elif name == "negrisk_positions_converted" and len(w) >= 1 and len(topics) >= 4:
+        out.update(stakeholder=_addr(topics[1]), market_id=topics[2], index_set=int(topics[3], 16),
+                   amount=w[0] / collateral_scale)
+    elif name == "negrisk_payout_redemption" and len(w) >= 2 and len(topics) >= 3:
+        out.update(redeemer=_addr(topics[1]), condition_id=topics[2], payout=w[1] / collateral_scale)
     elif name in TRANSFER_EVENTS and len(w) >= 1 and len(topics) >= 3:
         out.update(from_=_addr(topics[1]), to=_addr(topics[2]), value=w[0] / collateral_scale)
     if exchanges and out.get("taker") in exchanges:

@@ -222,7 +222,10 @@ apis:
 
 chain:
   rpc_url_env: POLYGON_RPC_URL           # required for `chain` collection; read-only JSON-RPC
-  allowed_methods: [eth_chainId, eth_blockNumber, eth_getLogs, eth_getBlockByNumber]
+  # Read-only methods only. eth_call is sent solely with the view selectors in pmresearch/chain_receipts.py
+  # (getOwners(), owner()); alchemy_getAssetTransfers is an Alchemy read method (other providers reject it).
+  allowed_methods: [eth_chainId, eth_blockNumber, eth_getLogs, eth_getBlockByNumber, eth_getTransactionReceipt,
+                    eth_getCode, eth_call, alchemy_getAssetTransfers]
   chain_id: 137
   initial_chunk_blocks: 2000
   min_chunk_blocks: 10
@@ -252,11 +255,66 @@ chain:
     auto_redeem_operator:  {address: "0xa1200000d0002264C9a1698e001292D00E1b00af", verified: true, source: "py-sdk environments.py"}
     proxy_factory:         {address: "0xaB45c5A4B0c941a2F231C04C3f49182e1A254052", verified: true, source: "py-sdk environments.py wallet_derivation.proxy_factory"}
     safe_factory:          {address: "0xaacFeEa03eb1561C4e67d661e40682Bd20E3541b", verified: true, source: "py-sdk environments.py wallet_derivation.safe_factory"}
+    # --- newer contracts listed in Polymarket/py-sdk src/polymarket/environments.py (main and @8d7f6a7, read 2026-12-20).
+    # exchange_v3 emits the same OrderFilled / OrdersMatched / FeeCharged topics as V2 (checked on receipts of 2026-12
+    # fills); its source code was not found, so its event semantics are taken to be V2's and the role rule in
+    # pmresearch/chain_receipts.py relies only on "taker = the emitting contract", which V2 and V1 both follow.
+    exchange_v3:           {address: "0xe3333700cA9d93003F00f0F71f8515005F6c00Aa", verified: true, source: "py-sdk environments.py exchange_v3; event topics observed equal to V2 on 2026-12 receipts"}
+    position_manager:      {address: "0x006F54F7f9A22e0000CC2AB60031000000ae9fEF", verified: true, source: "py-sdk environments.py position_manager (ERC-1155 TransferSingle seen in exchange_v3 fills)"}
+    protocol_v2_router:    {address: "0x12121212006e4CD160D18e3f00711DA5c3372600", verified: true, source: "py-sdk environments.py protocol_v2_router"}
+    binary_module:         {address: "0x1000008dD9001B968442c1000017eaE6E0dA00Ba", verified: true, source: "py-sdk environments.py binary_module"}
+    neg_risk_module:       {address: "0x200000900045e3B6259600682756002200028933", verified: true, source: "py-sdk environments.py neg_risk_module"}
+    combinatorial_module:  {address: "0x30000034706c7d8e12009dab006be20000c031a8", verified: true, source: "py-sdk environments.py combinatorial_module"}
+    deposit_wallet_factory: {address: "0x00000000000Fb5C9ADea0298D729A0CB3823Cc07", verified: true, source: "py-sdk environments.py deposit_wallet_factory"}
+    deposit_wallet_beacon: {address: "0x7A18EDfe055488A3128f01F563e5B479D92ffc3a", verified: true, source: "py-sdk environments.py deposit_wallet_beacon"}
+    deposit_wallet_implementation: {address: "0x58CA52ebe0DadfdF531Cde7062e76746de4Db1eB", verified: true, source: "py-sdk environments.py deposit_wallet_implementation"}
+    proxy_implementation:  {address: "0x44e999d5c2F66Ef0861317f9A4805AC2e90aEB4f", verified: true, source: "py-sdk environments.py proxy_implementation (EIP-1167 target of Polymarket proxy wallets)"}
+    relay_hub:             {address: "0xD216153c06E857cD7f72665E0aF1d7D82172F494", verified: true, source: "py-sdk environments.py relay_hub"}
+    # V1 operators: Polymarket/exchange-fee-module (FeeModule proxies matchOrders and refunds fees charged above the
+    # operator's intent). Addresses observed on-chain (tx.to of V1 match transactions, emitters of FeeRefunded), not
+    # found in an official address list.
+    fee_module_v1:         {address: "0xe3f18acc55091e2c48d883fc8c8413319d4ab7b0", verified: false, source: "observed 2026-12-20: emits FeeRefunded; tx.to of ctf_exchange_v1 matches"}
+    negrisk_fee_module_v1: {address: "0xb768891e3130f6df18214ac804d4db76c2c37730", verified: false, source: "observed 2026-12-20: emits FeeRefunded; tx.to of negrisk_exchange_v1 matches"}
+    # Polymarket/neg-risk-ctf-adapter @f78b35b addresses.json (chain 137): wrapped collateral pays out neg-risk merges
+    # and redemptions in USDC.e; the others are its operator, vault, UMA adapter and fee module.
+    negrisk_wrapped_collateral: {address: "0x3A3BD7bb9528E159577F7C2e685CC81A765002E2", verified: true, source: "neg-risk-ctf-adapter @f78b35b addresses.json negRiskWrappedCollateral"}
+    negrisk_operator:      {address: "0x71523d0f655B41E805Cec45b17163f528B59B820", verified: true, source: "neg-risk-ctf-adapter @f78b35b addresses.json negRiskOperator"}
+    negrisk_vault:         {address: "0x7f67327E88c258932D7d8f72950bE0d46975E11D", verified: true, source: "neg-risk-ctf-adapter @f78b35b addresses.json negRiskVault"}
+    negrisk_uma_ctf_adapter: {address: "0x2F5e3684cb1F318ec51b00Edba38d79Ac2c0aA9d", verified: true, source: "neg-risk-ctf-adapter @f78b35b addresses.json negRiskUmaCtfAdapter"}
+    negrisk_fee_module:    {address: "0x78769D50Be1763ed1CA0D5E878D93f05aabff29e", verified: true, source: "neg-risk-ctf-adapter @f78b35b addresses.json negRiskFeeModule"}
+    # NegRiskAdapter.NO_TOKEN_BURN_ADDRESS (neg-risk-ctf-adapter @f78b35b src/NegRiskAdapter.sol line 54): convertPositions
+    # sends the converted NO tokens here; = first 20 bytes of keccak256("NO_TOKEN_BURN_ADDRESS").
+    negrisk_no_token_burn: {address: "0xa5ef39c3d3e10d0b270233af41cac69796b12966", verified: true, source: "Polymarket/neg-risk-ctf-adapter @f78b35b src/NegRiskAdapter.sol NO_TOKEN_BURN_ADDRESS"}
+    # pUSD reserve (observed, not in an official list): the pUSD contract sends it the USDC.e backing on every mint and it
+    # pays USDC.e out on unwraps (receipts of 2026-05..12 wraps and unwraps).
+    pusd_reserve_observed: {address: "0xc417fd8e9661c0d2120b64a04bb3278c17e99db1", verified: false, source: "observed 2026-12-20: receives USDC.e from the pUSD contract on mints, pays USDC.e on unwraps"}
+    batch_redeemer_observed: {address: "0x05cd9922a5d37fae921fc5dee280a9dbc4c3b393", verified: false, source: "observed 2026-12-20: pays redemption proceeds to up to 35 wallets per transaction (tx.to 0x84ba8962...), matching Data API REDEEM rows"}
+    batch_redeemer_v1_positions_observed: {address: "0xf3cfb6a6ebfeb51876289eb235719eb1c65252b0", verified: false, source: "observed 2026-12-20: takes wallets' CTF tokens, redeems them with the CTF and mints the proceeds to each wallet as pUSD (2026-05..07 receipts)"}
     # --- legacy (V1) stack, needed for historical logs
     ctf_exchange_v1:       {address: "0x4bFb41d5B3570DeFd03C39a9A4D8dE6Bd8B8982E", verified: true, source: "ctf-exchange README (Polygon); py-clob-client config.py (archived)"}
     negrisk_exchange_v1:   {address: "0xC5d563A36AE78145C45a50134d48A1215220f80a", verified: true, source: "neg-risk-ctf-adapter addresses.json; py-clob-client config.py"}
     usdc_e:                {address: "0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174", verified: true, source: "py-clob-client config.py collateral (legacy V1 collateral)"}
     usdc_native:           {address: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359", verified: false, source: "user's old notes; not found in official Polymarket repos"}
+  # Non-Polymarket contracts met in wallet flows. Payments routed through a batch-transfer tool are attributed to the
+  # transaction sender (receipt "from"), not to the tool (scripts/wallet_chain_settlement.py cash_pnl).
+  third_party:
+    disperse: {address: "0xd152f549545093347a162dce210e7293f1452150", verified: true, source: "observed 2026-12-20: runtime bytecode (eth_getCode) contains the Disperse selectors disperseEther e63d38ed, disperseToken c73a2d60, disperseTokenSimple 51ba162c; anyone can call it"}
+  # Polymarket payout senders (observed 2026-12-20/21, not in an official list). Their payments to a wallet count as
+  # income; those without a Data API REWARD / REBATE / YIELD / REFERRAL row are reported apart, because the official
+  # economic_pnl leaves them out.
+  ops_payers_observed:
+    reward_distributor:   {address: "0xc288480574783bd7615170660d71753378159c47", verified: false, source: "its payments are the Data API REWARD rows (HaileyWelch 114 of 114)"}
+    taker_rebate_distributor: {address: "0x520bf77d9d34c34a6a9723f50e1dcb887ed238c5", verified: false, source: "its payments are the Data API TAKER_REBATE rows"}
+    maker_rebate_distributor_a: {address: "0xfdb1b8dc7f5789a0c9a398026585b8b10fba5507", verified: false, source: "its payments are the Data API MAKER_REBATE rows"}
+    maker_rebate_distributor_b: {address: "0x3a9418b2651c8164db5ebc56f12008137865e0f7", verified: false, source: "its payments are the Data API MAKER_REBATE rows"}
+    yield_payer:          {address: "0x607c8c9866ef3b4665c5a384188706be738d8bf8", verified: false, source: "pays through Disperse disperseTokenSimple (400 recipients per tx); its payments are the Data API YIELD rows"}
+    ops_funder_proxy:     {address: "0x663dc15d3c1ac63ff12e45ab68fea3f0a883c251", verified: false, source: "proxy contract funding the reward distributor since 2025-02 and the payout EOAs 0x6aeea906, 0x48951872"}
+    ops_funder_a:         {address: "0x2d507657ca4ebcc8f9a38f6764c07310b66dea54", verified: false, source: "funds the reward, taker- and maker-rebate distributors and the payout EOAs (2026)"}
+    ops_funder_b:         {address: "0x9d7f260b604fe71f4c6df11a1ca907a76520db6c", verified: false, source: "funds the taker-rebate distributor and the payout EOAs 0x71a7b22d, 0x53d11155 (2026)"}
+    payout_eoa_2025:      {address: "0x6aeea9069431273a37951f4f953015c7ec86b34f", verified: false, source: "funded by ops_funder_proxy; tops up the reward distributor (8 times, 783k); Disperse batches 2025 incl. the 2025-06-12 refund of No buys in 'Bitcoin above $105,000 on June 6?'"}
+    payout_eoa_2026:      {address: "0x71a7b22d671c93a7a40edff2ffed52dd64ed3235", verified: false, source: "funded by ops_funder_a/b; Disperse batches from 2026-07, part of them Data API TAKER_REBATE rows"}
+    payout_eoa_2026b:     {address: "0x53d111557bc0d48ec540fbdca14a1f148cabdb40", verified: false, source: "funded by ops_funder_b (1.84M pUSD); Disperse batch of 226 recipients on 2026-10-26"}
+    payout_eoa_small:     {address: "0x4895187273ea4809bf6a70d0a518fa640e6bbb4b", verified: false, source: "funded by ops_funder_proxy (140k USDC.e); Disperse payer"}
   # Event signatures are hashed at runtime with keccak256 (no hard-coded topics). Each signature is the canonical
   # form of an event declared in official Polymarket code (repo @ commit : path). wallet_topics = 1-based indexes of
   # topics holding an address that identifies a trader (used by `chain --wallet`); [] = event has no such slot.
@@ -266,16 +324,22 @@ chain:
   default_lookback_blocks: 43200
   events:
     # --- V2 exchange (Polymarket/ctf-exchange-v2 @ccc0596074f4dfd62c944fbca4de252893b82b4b)
-    order_filled_v2:    {signature: "OrderFilled(bytes32,address,address,uint8,uint256,uint256,uint256,uint256,bytes32,bytes32)", contracts: [ctf_exchange_v2, negrisk_exchange_v2], wallet_topics: [2, 3], verified: true, source: "Polymarket/ctf-exchange-v2 @ccc0596 src/exchange/interfaces/ITrading.sol (Side enum -> uint8); fee = fee charged to `maker`, in collateral"}
-    orders_matched_v2:  {signature: "OrdersMatched(bytes32,address,uint8,uint256,uint256,uint256)", contracts: [ctf_exchange_v2, negrisk_exchange_v2], wallet_topics: [2], verified: true, source: "Polymarket/ctf-exchange-v2 @ccc0596 src/exchange/interfaces/ITrading.sol"}
-    fee_charged_v2:     {signature: "FeeCharged(address,uint256)", contracts: [ctf_exchange_v2, negrisk_exchange_v2], wallet_topics: [], verified: true, source: "Polymarket/ctf-exchange-v2 @ccc0596 src/exchange/interfaces/IFees.sol (receiver = fee receiver, not payer)"}
+    order_filled_v2:    {signature: "OrderFilled(bytes32,address,address,uint8,uint256,uint256,uint256,uint256,bytes32,bytes32)", contracts: [ctf_exchange_v2, negrisk_exchange_v2, exchange_v3], wallet_topics: [2, 3], verified: true, source: "Polymarket/ctf-exchange-v2 @ccc0596 src/exchange/interfaces/ITrading.sol (Side enum -> uint8); fee = fee charged to `maker`, in collateral"}
+    orders_matched_v2:  {signature: "OrdersMatched(bytes32,address,uint8,uint256,uint256,uint256)", contracts: [ctf_exchange_v2, negrisk_exchange_v2, exchange_v3], wallet_topics: [2], verified: true, source: "Polymarket/ctf-exchange-v2 @ccc0596 src/exchange/interfaces/ITrading.sol"}
+    fee_charged_v2:     {signature: "FeeCharged(address,uint256)", contracts: [ctf_exchange_v2, negrisk_exchange_v2, exchange_v3], wallet_topics: [], verified: true, source: "Polymarket/ctf-exchange-v2 @ccc0596 src/exchange/interfaces/IFees.sol (receiver = fee receiver, not payer)"}
     # --- V1 exchange, historical (Polymarket/ctf-exchange @ed5c7708b7be3aa98bf5f0c6602b57cc498e2ef4)
     order_filled_v1:    {signature: "OrderFilled(bytes32,address,address,uint256,uint256,uint256,uint256,uint256)", contracts: [ctf_exchange_v1, negrisk_exchange_v1], wallet_topics: [2, 3], verified: true, source: "Polymarket/ctf-exchange @ed5c770 src/exchange/interfaces/ITrading.sol"}
     orders_matched_v1:  {signature: "OrdersMatched(bytes32,address,uint256,uint256,uint256,uint256)", contracts: [ctf_exchange_v1, negrisk_exchange_v1], wallet_topics: [2], verified: true, source: "Polymarket/ctf-exchange @ed5c770 src/exchange/interfaces/ITrading.sol"}
     fee_charged_v1:     {signature: "FeeCharged(address,uint256,uint256)", contracts: [ctf_exchange_v1, negrisk_exchange_v1], wallet_topics: [], verified: true, source: "Polymarket/ctf-exchange @ed5c770 src/exchange/interfaces/IFees.sol"}
+    fee_refunded_v1:    {signature: "FeeRefunded(bytes32,address,uint256,uint256,uint256)", contracts: [fee_module_v1, negrisk_fee_module_v1], wallet_topics: [2], verified: true, source: "Polymarket/exchange-fee-module @1a3c31c src/interfaces/IFeeModule.sol (orderHash, to, feeCharged indexed; data: id, refund)"}
+    # --- NegRiskAdapter (Polymarket/neg-risk-ctf-adapter @f78b35b src/interfaces/INegRiskAdapter.sol): stakeholder = the user
+    negrisk_position_split:      {signature: "PositionSplit(address,bytes32,uint256)", contracts: [negrisk_adapter], wallet_topics: [1], verified: true, source: "Polymarket/neg-risk-ctf-adapter @f78b35b src/interfaces/INegRiskAdapter.sol"}
+    negrisk_positions_merge:     {signature: "PositionsMerge(address,bytes32,uint256)", contracts: [negrisk_adapter], wallet_topics: [1], verified: true, source: "Polymarket/neg-risk-ctf-adapter @f78b35b src/interfaces/INegRiskAdapter.sol"}
+    negrisk_positions_converted: {signature: "PositionsConverted(address,bytes32,uint256,uint256)", contracts: [negrisk_adapter], wallet_topics: [1], verified: true, source: "Polymarket/neg-risk-ctf-adapter @f78b35b src/interfaces/INegRiskAdapter.sol (marketId, indexSet indexed; data: amount)"}
+    negrisk_payout_redemption:   {signature: "PayoutRedemption(address,bytes32,uint256[],uint256)", contracts: [negrisk_adapter], wallet_topics: [1], verified: true, source: "Polymarket/neg-risk-ctf-adapter @f78b35b src/interfaces/INegRiskAdapter.sol (amounts[], payout)"}
     # --- Conditional Tokens (ERC-1155) on the CTF contract
-    transfer_single:    {signature: "TransferSingle(address,address,address,uint256,uint256)", contracts: [ctf], wallet_topics: [2, 3], verified: true, source: "Polymarket/ctf-exchange-v2 @ccc0596 src/adapters/interfaces/IConditionalTokens.sol"}
-    transfer_batch:     {signature: "TransferBatch(address,address,address,uint256[],uint256[])", contracts: [ctf], wallet_topics: [2, 3], verified: true, source: "Polymarket/ctf-exchange-v2 @ccc0596 src/adapters/interfaces/IConditionalTokens.sol"}
+    transfer_single:    {signature: "TransferSingle(address,address,address,uint256,uint256)", contracts: [ctf, position_manager], wallet_topics: [2, 3], verified: true, source: "Polymarket/ctf-exchange-v2 @ccc0596 src/adapters/interfaces/IConditionalTokens.sol"}
+    transfer_batch:     {signature: "TransferBatch(address,address,address,uint256[],uint256[])", contracts: [ctf, position_manager], wallet_topics: [2, 3], verified: true, source: "Polymarket/ctf-exchange-v2 @ccc0596 src/adapters/interfaces/IConditionalTokens.sol"}
     position_split:     {signature: "PositionSplit(address,address,bytes32,bytes32,uint256[],uint256)", contracts: [ctf], wallet_topics: [1], verified: true, source: "Polymarket/ctf-exchange-v2 @ccc0596 src/adapters/interfaces/IConditionalTokens.sol; Polymarket/conditional-tokens-contracts @a927b5a contracts/ConditionalTokens.sol"}
     positions_merge:    {signature: "PositionsMerge(address,address,bytes32,bytes32,uint256[],uint256)", contracts: [ctf], wallet_topics: [1], verified: true, source: "same as position_split"}
     payout_redemption:  {signature: "PayoutRedemption(address,address,bytes32,bytes32,uint256[],uint256)", contracts: [ctf], wallet_topics: [1], verified: true, source: "same as position_split (redeemer, collateralToken, parentCollectionId indexed)"}

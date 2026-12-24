@@ -166,3 +166,12 @@ def test_snapshot_endpoints_restart_each_day(cfg):
     assert len(calls) == 1
     d.leaderboard("30d", max_pages=1, snapshot="2026-12-16")          # next day: back to the top page
     assert len(calls) == 2 and calls[-1].get("cursor") is None
+
+
+def test_unbounded_window_still_sends_a_start(cfg):
+    # since='all' resolves to window start 0; the live /v2/activity then returns only the last ~3 years unless a
+    # start is sent, so the fetcher sends start=1
+    api = FakeDataApi(_records(3))
+    d, _ = _collector(cfg, api)
+    d.activity(W, since="all", max_pages=5, now=NOW)
+    assert api.calls and all(c.get("start") == "1" for c in api.calls)

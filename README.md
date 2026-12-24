@@ -58,7 +58,7 @@ Polymarket 的 Crypto 板块以短周期（5 分钟、15 分钟、小时、日�
 
 ## 功能特性
 
-- **只读立场**：HTTP 客户端只允许 `GET`（REST）和 `POST`（只读 JSON-RPC，方法白名单 `eth_chainId` / `eth_blockNumber` / `eth_getLogs` / `eth_getBlockByNumber`）；代码中没有下单或签名函数。
+- **只读立场**：HTTP 客户端只允许 `GET`（REST）和 `POST`（只读 JSON-RPC，方法白名单 `eth_chainId` / `eth_blockNumber` / `eth_getLogs` / `eth_getBlockByNumber` / `eth_getTransactionReceipt` / `eth_getCode` / `eth_call` / `alchemy_getAssetTransfers`；`eth_call` 只发送 `getOwners()`、`owner()` 两个查询函数）；代码中没有下单或签名函数。
 - **数据采集**：Gamma 市场、Data API v2（成交、活动、持仓、user-pnl、holders、排行榜、biggest-winners，按游标翻页）、CLOB 盘口与价格历史、WebSocket 订单簿录制、Binance K 线、Blockscout 钱包转账、Polygon RPC 事件日志。
 - **稳健抓取**：限速、退避重试（遵守 `Retry-After`）、每个原始响应 gzip 存档、`fetch_log` 断点续跑、增量刷新与重叠窗口去重。
 - **存储**：DuckDB + 按日期分区的 Parquet，单写入者；订单簿先写暂存 Parquet，再由 `merge-books` 装入。
@@ -246,7 +246,7 @@ $PM dq --strict && $PM report --window 30d
 
 | 变量 | 用途 |
 |---|---|
-| `POLYGON_RPC_URL` | `chain` 命令与 `status` 的链 ID 检查；未设置时 `chain` 提示后退出 |
+| `POLYGON_RPC_URL` | `chain` 命令、`status` 的链 ID 检查和 `scripts/wallet_chain_*.py`；未设置时 `chain` 提示后退出。密钥可以写在地址里，也可以由代理以 `Authorization: Bearer` 请求头注入（Alchemy 两种都支持，地址写成 `https://polygon-mainnet.g.alchemy.com/v2`）。Alchemy 免费版的 `eth_getLogs` 每次最多 10 个区块，按区块扫描很慢；钱包研究脚本改用交易回执和 `alchemy_getAssetTransfers` |
 | `DUNE_API_KEY` / `POLYGONSCAN_API_KEY` / `BITQUERY_API_KEY` | 预留，内置命令不用 |
 | `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY` | 出站代理，httpx 自动读取 |
 | `PMRESEARCH_CONFIG` / `PMRESEARCH_ROOT` | 指定配置文件 / 数据根目录，默认 `config/config.yaml` / 项目根 |
